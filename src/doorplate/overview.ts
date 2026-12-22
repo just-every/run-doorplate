@@ -6,13 +6,14 @@ import { latestEnquiries } from './numbers.ts'
 import { jobLines } from './requests.ts'
 import { reviewLines } from './reviews.ts'
 import { siteName } from './sites.ts'
+import { companyZone, dayOf, noZone } from './zone.ts'
 
 export interface Step { do: string; why: string; tool: string; app: string; count?: number }
 
 /** Everything the overview page and doorplate.workspace.read need, read once. */
 export async function overview(ctx: Context) {
-  const [facts, all, compared, jobs, reviews, enquiries] = await Promise.all([
-    currentFacts(ctx), listings(ctx), compare(ctx), jobLines(ctx), reviewLines(ctx), latestEnquiries(ctx)])
+  const [facts, all, compared, jobs, reviews, enquiries, zone] = await Promise.all([
+    currentFacts(ctx), listings(ctx), compare(ctx), jobLines(ctx), reviewLines(ctx), latestEnquiries(ctx), companyZone(ctx.db)])
   const missing = fields.filter(field => !facts[field]), unconfirmed = fields.filter(field => facts[field] && !facts[field]!.confirmed_by)
   const steps: Step[] = []
   const add = (test: unknown, step: Step) => { if (test) steps.push(step) }
@@ -27,7 +28,8 @@ export async function overview(ctx: Context) {
   add(top, { do: `Correct ${plural(open, 'difference')}, first the ${top?.field === 'listing' ? 'missing listing' : top?.field.replace('_', ' ')} on ${top?.site_name}`, why: top?.why ?? '', tool: 'doorplate.listing.compare {}', app: '/app/listings', count: open })
   add(vital.length, { do: `Record the ${vital.join(', ')} of the company`, why: 'A listing can only be checked against facts on record.', tool: 'doorplate.fact.save', app: '/app/facts' })
   add(unconfirmed.length, { do: `Ask the owner to confirm: ${unconfirmed.map(field => field.replace('_', ' ')).join(', ')}`, why: 'Nobody who speaks for the company has confirmed this.', tool: 'doorplate.fact.save', app: '/app/facts' })
-  add(!all.length, { do: 'Find the company on the sites its buyers use and save each listing', why: 'No listing is on record, so nothing can be compared.', tool: 'doorplate.listing.save', app: '/app/listings' })
+  add(!zone, { do: 'Ask the owner where the company works and record its time zone', why: 'Without it a follow-up names no date, and the other dates are UTC days.', tool: 'doorplate.fact.save', app: '/app/facts' })
+  add(!all.length,{ do: 'Find the company on the sites its buyers use and save each listing', why: 'No listing is on record, so nothing can be compared.', tool: 'doorplate.listing.save', app: '/app/listings' })
   add(compared.unread.length, { do: `Read ${plural(compared.unread.length, 'listing')} and record what each says`, why: 'Never read, or read too long ago to rely on.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: compared.unread.length })
   const waiting = compared.differences.filter(row => row.state === 'submitted').length
   add(waiting, { do: `Read the pages with ${plural(waiting, 'submitted correction')} again`, why: 'Only a later reading shows that a correction is live.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: waiting })
@@ -44,14 +46,15 @@ export async function overview(ctx: Context) {
   const unrated = all.filter(row => row.state === 'found' && rated.some(({ listing_id, last }) => listing_id === row.id && last.slice(0, 7) < ctx.now.slice(0, 7)))
   add(unrated.length, { do: `Read the rating and number of reviews of this month on ${unrated.map(row => row.site_name).join(', ')}`, why: 'A month without a reading stays unknown.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: unrated.length })
 
-  return { facts, missing, unconfirmed, listings: all, compared, jobs, reviews, steps }
+  return { facts, missing, unconfirmed, listings: all, compared, jobs, reviews, steps, zone }
 }
 
 export async function readWorkspace(ctx: Context, _input: Input) {
   const all = await overview(ctx)
   const count = <T extends { state: string }>(rows: T[]) => rows.reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.state]: (sum[row.state] ?? 0) + 1 }), {})
   return {
-    company: companyName(all.facts) ?? null, today: ctx.now.slice(0, 10),
+    company: companyName(all.facts) ?? null, today: dayOf(all.zone, ctx.now), time_zone: all.zone,
+    ...(all.zone ? {} : { time_zone_note: `today is the UTC day. ${noZone}` }),
     next: all.steps.map(({ do: action, why, tool, app }) => ({ do: action, why, ...(tool ? { tool } : { who: 'A signed-in person' }), app: ctx.origin + app })),
     facts: { on_record: fields.filter(field => all.facts[field]), unknown: all.missing, unconfirmed: all.unconfirmed },
     listings: all.listings.map(row => ({ listing_id: row.id, site: row.site, state: row.state, url: row.url, ownership: row.ownership,

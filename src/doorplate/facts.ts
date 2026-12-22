@@ -1,5 +1,6 @@
 import { type Context, type Input, Invalid, instant, text, webAddress } from './model.ts'
 import { write } from './write.ts'
+import { checkZone, companyZone, noZone, saveZone } from './zone.ts'
 
 export const fields = ['name', 'phone', 'website', 'address', 'service_area', 'hours', 'category', 'services', 'links'] as const
 export type Field = typeof fields[number]
@@ -64,16 +65,18 @@ export async function saveFacts(ctx: Context, input: Input) {
   const given = fields.filter(field => input[field] !== undefined)
   const both = given.find(field => hidden.includes(field))
   if (both) throw new Invalid(`${both} has a value and is also listed in not_published. Give one of them.`)
+  const zone = typeof input.time_zone === 'string' ? checkZone(input.time_zone) : null
   const saved = [...given, ...new Set(hidden)]
-  if (!saved.length) throw new Invalid(`Give at least one fact: ${fields.join(', ')}, or name it in not_published.`)
+  if (!saved.length && !zone) throw new Invalid(`Give at least one fact: ${fields.join(', ')}, time_zone, or name a fact in not_published.`)
   const by = text(input, 'confirmed_by')
   if (!by !== (input.confirmed_at === undefined)) throw new Invalid('Give confirmed_by and confirmed_at together: who confirmed the fact and when. Leave both out if nobody has confirmed it yet.')
   const at = by ? instant(ctx, input, 'confirmed_at') : null
   const rows = saved.map(field => ctx.db.prepare(`INSERT INTO doorplate_facts (${columns}) VALUES (?,?,?,?,?,?,?)`)
     .bind(field, hidden.includes(field) ? null : JSON.stringify(checked(field, input[field])),
       text(input, 'source'), by, at, ctx.actor, ctx.now))
-  await write(ctx, rows[0]!, rows.slice(1))
-  return { saved, ...await readFacts(ctx, {}) }
+  const [first, ...rest] = [...rows, ...(zone ? saveZone(ctx.db, zone, ctx.actor, ctx.now) : [])]
+  await write(ctx, first!, rest)
+  return { saved: [...saved, ...(zone ? ['time_zone'] : [])], ...await readFacts(ctx, {}) }
 }
 
 export async function readFacts(ctx: Context, input: Input) {
@@ -81,9 +84,11 @@ export async function readFacts(ctx: Context, input: Input) {
   const field = input.field as Field | undefined
   const history = field ? (await ctx.db.prepare(`SELECT ${columns} FROM doorplate_facts WHERE field=? ORDER BY id DESC LIMIT 50`)
     .bind(field).all<Row>()).results.map(fact) : undefined
+  const time_zone = await companyZone(ctx.db)
   return {
     facts: fields.flatMap(name => current[name] && (!field || field === name) ? [current[name]] : []),
     unknown: fields.filter(name => !current[name] && (!field || field === name)),
+    ...(field ? {} : { time_zone, ...(time_zone ? {} : { time_zone_note: noZone }) }),
     ...(history ? { history } : {}),
   }
 }

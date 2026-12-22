@@ -20,7 +20,7 @@ export const catalogue: Record<CommandName, Entry> = {
   'fact.read': { title: 'Read the business facts', area: 'facts', reads: true, classes: [standard], clauses: ['FACT-001'],
     description: 'The current business facts with their source and who confirmed them, and which are unknown. With field, its earlier versions too.' },
   'fact.save': { title: 'Save business facts', area: 'facts', classes: [standard], clauses: ['FACT-001'],
-    description: 'Save one or more business facts from one source. A new value replaces the old one, which stays in the history. Say who confirmed them and when, and only if someone did. Copying a listing is not a confirmation.' },
+    description: 'Save one or more business facts from one source. A new value replaces the old one, which stays in the history. Say who confirmed them and when, and only if someone did. Copying a listing is not a confirmation. time_zone is where the company works, so that dates are its own days.' },
   'listing.read': { title: 'Read listings', area: 'listings', reads: true, classes: [standard], clauses: ['LIST-001'],
     description: 'All listings with address, ownership, last reading, rating and number of reviews. With listing_id, what it says and its readings. With reading_id, the full copy.' },
   'listing.save': { title: 'Save a listing', area: 'listings', classes: [standard], clauses: ['LIST-001'],

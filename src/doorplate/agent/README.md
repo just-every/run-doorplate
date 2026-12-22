@@ -8,7 +8,7 @@ Call `doorplate.workspace.read`. It returns what to do next, with the tool for e
 
 ## Facts and listings
 
-1. Ask a person who may speak for the company for the facts. Save them with `doorplate.fact.save`, with `source`, `confirmed_by` and `confirmed_at`. Do not take a fact from a listing, because the listing may be wrong.
+1. Ask a person who may speak for the company for the facts. Save them with `doorplate.fact.save`, with `source`, `confirmed_by` and `confirmed_at`. Do not take a fact from a listing, because the listing may be wrong. Ask where the company works too and save it as `time_zone`, such as `Australia/Melbourne`. Dates for customers and the owner are then the company's days. Without it a follow-up names no date and `today` is the UTC day. Never guess it.
 2. Search each site buyers use. Save what you found with `doorplate.listing.save`, or save `not_found: true` with what you searched for as evidence.
 3. Open the listing and record it with `doorplate.listing.record_reading`. `copy` is the text of the page. Enter each value as the page writes it. Put fields you looked for in vain into `not_shown`.
 4. Read `doorplate.listing.compare`. Give the owner each correction in order, or enter it yourself where you have your own permitted access. Record it with `doorplate.correction.record`. Read the page again some days later. Only that shows the correction as fixed.

@@ -41,6 +41,7 @@ export const schemas: Record<CommandName, JsonSchemaObject> = {
     source_url: url('The page of the site itself.'), read_at: moment('When you read it.') }),
   'fact.read': closed([], { field: { enum: [...fields], description: 'One fact with its earlier versions.' } }),
   'fact.save': closed(['source'], { ...values,
+    time_zone: line(100, 'Where the company works, as an IANA name such as Australia/Melbourne. Dates for customers and the owner are that zone\'s days. Ask, never guess. Kept as a setting with who saved it, without source and confirmation.'),
     not_published: { ...fieldList, description: 'Facts the company does not want shown, for example ["address"] when it works from a home.' },
     source: text(500, 'Where these values come from, for example "Owner, by phone" or the company\'s own contact page.'),
     confirmed_by: line(120, 'The person of the company who confirmed them. Leave out if nobody has.'), confirmed_at: moment('When that person confirmed them.') }),

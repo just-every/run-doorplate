@@ -2,7 +2,7 @@ Start a local copy from an empty folder with `npx -y @runeditrun/rer dev just-ev
 
 ## Record the facts
 
-Open **Facts**. Enter the name, phone, website, area and hours of the company. Tick the box that you confirm them. Everything else in Doorplate compares with this record.
+Open **Facts**. Enter the name, phone, website, area and hours of the company. Tick the box that you confirm them. Everything else in Doorplate compares with this record. Also save the **Time zone** where the company works, so that the dates you and your customers read are your own days.
 
 ## Add the first listing
 

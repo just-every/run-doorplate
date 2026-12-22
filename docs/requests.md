@@ -14,7 +14,7 @@ Doorplate sends nothing. Open the request right before you send it and check tha
 
 ## The follow-up
 
-Five days after proof of the first request you can prepare one follow-up. Look for a review first. There is never a third request for the same job.
+Five days after proof of the first request you can prepare one follow-up. Look for a review first. There is never a third request for the same job. The follow-up names the day of the first request in the company's time zone. Save the zone under **Facts**. Without it the follow-up names no day.
 
 ## Opt-outs
 

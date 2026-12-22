@@ -1,4 +1,5 @@
 import { iconHead } from '../../base/icon-head.ts'
+import { dayOf } from '../zone.ts'
 import { style } from './style.ts'
 
 export const e = (value: unknown) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
@@ -11,6 +12,8 @@ export interface View {
   url: URL
   now: string
   newReviews: number
+  /** The company's time zone, or null when it is not on record. */
+  zone: string | null
 }
 
 const tabs = [['Overview', '/app'], ['Facts', '/app/facts'], ['Listings', '/app/listings'], ['Requests', '/app/requests'], ['Reviews', '/app/reviews'], ['Numbers', '/app/numbers'], ['Agents', '/agents']] as const
@@ -36,11 +39,15 @@ export function outcome(brand: string, title: string, body: string) {
 }
 
 const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-/** 4 Mar 2026, with the time in UTC when it is known. */
-export function when(value: string | null | undefined, time = false) {
+/**
+ * 4 Mar 2026. A day alone is the company's day, and says UTC when the company's zone is not on record.
+ * With the time, both are UTC and say so.
+ */
+export const whenIn = (zone: string | null) => (value: string | null | undefined, time = false) => {
   if (!value) return '<span class="unknown">unknown</span>'
-  const date = new Date(value)
-  return `<time datetime="${e(value)}" title="${days[date.getUTCDay()]} ${e(value)}">${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}${time && value.length > 10 ? ` ${value.slice(11, 16)} UTC` : ''}</time>`
+  const timed = time && value.length > 10
+  const date = new Date(timed ? value : dayOf(zone, value))
+  return `<time datetime="${e(value)}" title="${days[date.getUTCDay()]} ${e(value)}">${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}${timed ? ` ${value.slice(11, 16)} UTC` : zone || value.length <= 10 ? '' : ' (UTC)'}</time>`
 }
 export const monthName = (month: string) => `${months[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`
 export const unknown = (why = 'unknown') => `<span class="unknown">${e(why)}</span>`

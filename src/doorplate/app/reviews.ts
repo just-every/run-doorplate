@@ -1,11 +1,11 @@
 import type { Listing } from '../listings.ts'
 import type { ReviewLine, ReviewState } from '../reviews.ts'
-import { area, e, form, hidden, input, moment, outside, type View, page, pill, select, stars, when } from './shell.ts'
+import { area, e, form, hidden, input, moment, outside, type View, page, pill, select, stars, whenIn } from './shell.ts'
 
 const states: Record<ReviewState, [string, string]> = { new: ['new', 'warn'], draft: ['answer waits for approval', 'warn'], approved: ['approved, not live yet', 'warn'], answered: ['answered', 'good'], closed: ['no answer needed', 'quiet'], erased: ['person erased', 'quiet'] }
 
 function review(row: ReviewLine, view: View) {
-  const back = '/app/reviews#' + row.review_id
+  const back = '/app/reviews#' + row.review_id, when = whenIn(view.zone)
   const approve = row.draft && row.state === 'draft'
   return `<li id="${row.review_id}"><div class="spread"><h3>${stars(row.rating)} ${e(row.reviewer ?? (row.state === 'erased' ? 'Erased' : 'No name shown'))}</h3>${pill(...states[row.state])}</div>
 <p class="soft">${row.url ? outside(row.url, row.site_name) : e(row.site_name)}, ${row.posted_at ? when(row.posted_at) : 'date unknown'}. First seen ${when(row.first_seen_at)}.${row.version > 1 ? ` Changed ${row.version - 1} ${row.version === 2 ? 'time' : 'times'}.` : ''}${row.job_ref ? ` About ${e(row.job_ref)}.` : ''}</p>

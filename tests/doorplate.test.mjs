@@ -66,6 +66,16 @@ test('one honest request, one follow-up, and an opt-out that nothing undoes', as
   const second = await write('request.prepare', { ref: 'A', follow_up: true })
   assert.equal((await write('request.prepare', { ref: 'A', follow_up: true })).request_id, second.request_id)
   assert.equal((await read('request.read', { request_id: second.request_id })).may_send, true)
+  // The customer reads the company's day, not the UTC one. Without a saved zone no day is named.
+  const late = day(6).slice(0, 10) + 'T22:00:00.000Z'
+  sql.prepare('UPDATE doorplate_requests SET outcome_at=? WHERE step=1').run(late)
+  const undated = await read('request.read', { request_id: second.request_id })
+  assert.match(undated.text, /Earlier we asked/)
+  assert.match(undated.date_advice, /time_zone/)
+  assert.equal(await refused('fact.save', { time_zone: '+10:00', source: 'Owner' }), 'invalid_arguments')
+  await write('fact.save', { time_zone: 'Australia/Melbourne', source: 'Owner' })
+  const theirs = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(Date.parse(late) + 86_400_000)
+  assert.ok((await read('request.read', { request_id: second.request_id })).text.includes(`On ${theirs} we asked`))
   await write('request.record', { request_id: second.request_id, outcome: 'handed_over', at: new Date().toISOString(), by: 'Ines', evidence: 'Ines took it to send.' })
   assert.equal((await read('request.read', { request_id: second.request_id })).may_send, false, 'nobody sends it a second time')
 

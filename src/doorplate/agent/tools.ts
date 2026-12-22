@@ -26,7 +26,7 @@ function summary(name: CommandName, input: Input) {
   const target = [input.request_id, input.review_id, input.listing_id, input.job_id, input.ref].find(value => typeof value === 'string') as string | undefined
   const say = (key: string, label: string) => input[key] === undefined ? [] : [`${label}: ${String(typeof input[key] === 'object' ? JSON.stringify(input[key]) : input[key]).slice(0, 300)}`]
   return { ...(target ? { target: { id: target } } : {}), items: [catalogue[name].title,
-    ...(name === 'fact.save' ? [...say('name', 'Name'), ...say('phone', 'Phone'), ...say('website', 'Website'), ...say('address', 'Address'), ...say('hours', 'Hours'), ...say('confirmed_by', 'Confirmed by')] : []),
+    ...(name === 'fact.save' ? [...say('name', 'Name'), ...say('phone', 'Phone'), ...say('website', 'Website'), ...say('address', 'Address'), ...say('hours', 'Hours'), ...say('time_zone', 'Time zone'), ...say('confirmed_by', 'Confirmed by')] : []),
     ...say('site', 'Site'), ...say('url', 'Address'), ...say('field', 'Field'), ...say('entered', 'Entered'), ...say('outcome', 'Outcome'), ...say('reason', 'Reason'), ...say('month', 'Month'), ...say('number', 'Number'),
     ...say('personal_line', 'Line about the work'), ...say('asking', 'Asking for reviews'), ...say('quote', 'Quote'), ...say('source_url', 'Source'), ...say('review_url', 'Review link'),
     ...(name === 'reply.draft' ? say('text', 'Text') : []),

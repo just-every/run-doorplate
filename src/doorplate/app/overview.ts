@@ -2,11 +2,12 @@ import { labels, fields } from '../facts.ts'
 import { show } from '../compare.ts'
 import type { overview } from '../overview.ts'
 import { partly } from './listings.ts'
-import { e, type View, page, pill, stars, unknown, when } from './shell.ts'
+import { e, type View, page, pill, stars, unknown, whenIn } from './shell.ts'
 
 type All = Awaited<ReturnType<typeof overview>>
 
 export function overviewPage(view: View, all: All) {
+  const when = whenIn(view.zone)
   const open = all.compared.differences.filter(row => row.state !== 'submitted'), found = all.listings.filter(row => row.state === 'found')
   const asked = all.jobs.filter(job => job.requests.some(row => ['sent', 'handed_over'].includes(row.outcome))).length
   const notAsked = all.jobs.filter(job => job.state === 'not_asked').length

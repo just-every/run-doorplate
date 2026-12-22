@@ -10,6 +10,7 @@ import { approveReply } from '../replies.ts'
 import { jobLines, readRequest } from '../requests.ts'
 import { reviewLines } from '../reviews.ts'
 import { readRules, siteNote } from '../rules.ts'
+import { companyZone } from '../zone.ts'
 import { factsPage } from './facts.ts'
 import { readForm } from './form.ts'
 import { listingPage, listingsPage, readingPage } from './listings.ts'
@@ -67,7 +68,7 @@ export async function app(ctx: Context, request: Request, brand: string, role: '
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') throw new Invalid('This page cannot be changed that way.')
   const reviews = await reviewLines(ctx)
-  const view: View = { brand, owner, person: ctx.actor, url, now: ctx.now, newReviews: reviews.filter(row => row.state === 'new').length }
+  const view: View = { brand, owner, person: ctx.actor, url, now: ctx.now, newReviews: reviews.filter(row => row.state === 'new').length, zone: await companyZone(ctx.db) }
   switch (path) {
     case '/app': return html(overviewPage(view, await overview(ctx)))
     case '/app/facts': {
