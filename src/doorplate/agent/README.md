@@ -1,6 +1,6 @@
 # Look after listings and reviews through MCP
 
-Connect to `/mcp` on the installation. Every tool name starts with `doorplate.`. Company policy decides what you may do alone. If a call waits for approval, the answer names it. Give each write its own `idempotency_key` and repeat the same key after a lost answer.
+Connect to `/mcp` on the installation. Every tool name starts with `doorplate.`. Company policy decides what you may do alone. If a call waits for approval, the answer names it. A person has 30 days to answer, or as long as company policy says, and your own key may end while it waits. To get the result, send the same call with the same `idempotency_key`, under a new key if yours has ended. Give each write its own `idempotency_key` and repeat the same key after a lost answer.
 
 ## Start
 

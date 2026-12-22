@@ -71,7 +71,7 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     if (confirmRead) await confirmRead()
     else if (execution) await checkApproval(rt, execution)
     if (execution) execution.dispatched = true
-    const run = (context: ToolContext) => runWithBearer(rt, principal, tool, args, context, execution?.saved.businessAuthority)
+    const run = (context: ToolContext) => runWithBearer(rt, principal, tool, args, context, execution?.saved)
     const value = execution && !tool.readOnly && businessHold(execution.saved)
       ? await runApprovedMutation(rt, execution, ctx, run) : await run(ctx).finally(confirmRead)
     if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }

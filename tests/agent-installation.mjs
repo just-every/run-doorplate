@@ -124,7 +124,7 @@ async function installation(t, file) {
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'doorplate.' + name, arguments: args, _meta, requestState }, overrides)
   const get = (path, headers) => doorplate(req(path, undefined, headers), env)
   const web = request => doorplate(request, env)
-  return { send, adopt, tool, call, cookie, sql, env, get, web }
+  return { send, adopt, tool, call, cookie, sql, env, get, web, context }
 }
 
 function installEditor(sql) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { autonomousPolicy } from './agent-signing.mjs'
+import { autonomousPolicy, signJws } from './agent-signing.mjs'
 import { installation, installEditor, origin, agentSurface, code, done } from './agent-installation.mjs'
 
 const page = 'https://maps.google.example/ashby-sweeps'
@@ -86,4 +86,62 @@ test('roles, scopes, Pause, policy, approval and Stop hold for every call', asyn
   sql.exec('UPDATE bs_settings SET stopped=1')
   assert.equal((await tool('workspace.read')).status, 401)
   assert.ok(origin)
+})
+
+test('a person has 30 days to say yes, and a yes prepares the message once', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const { adopt, tool, send, cookie, sql, context } = await installation(t)
+  const DAY = 86400000
+  await adopt(autonomousPolicy())
+  done(await tool('listing.save', { site: 'google', url: page, review_url: page + '/review', ownership: 'claimed', evidence: 'The owner showed the profile editor.', seen_at: '2026-03-04T10:00:00Z', idempotency_key: 'listing' }))
+  for (const ref of ['A', 'B', 'C', 'D']) done(await tool('job.record', { ref, finished_on: '2026-03-05', name: 'Customer ' + ref, email: ref.toLowerCase() + '@example.invalid', idempotency_key: ref }))
+  const held = autonomousPolicy()
+  held.rules.push({ id: 'contact', class: 'sensitive', do: 'approval', approver: ['sponsor'], wait: 'P30D' })
+  await adopt(held)
+  // Each bearer lasts five minutes and carries a consent of its own.
+  const ask = async (ref, overrides) => (await tool('request.prepare', { ref, site: 'google', idempotency_key: 'ask-' + ref }, { consent: crypto.randomUUID(), ...overrides }))
+  const pending = result => result._meta['com.runeditrun/approval'] ?? result._meta['com.runeditrun/error'].approval
+  const waiting = async (ref, overrides) => {
+    const approval = pending(await ask(ref, overrides))
+    const path = '/agents/api/approvals/' + approval.id
+    const shown = (await (await send(path, undefined, { cookie })).json()).approval
+    const yes = async () => {
+      const body = await (await send(path + '/approve', { revision: shown.revision, summary_sha256: shown.summary_sha256 }, { cookie })).json()
+      return body.approval ? body.approval.state : body.code
+    }
+    return { ...approval, yes }
+  }
+  const prepared = ref => sql.prepare('SELECT count(*) AS n FROM doorplate_requests r JOIN doorplate_jobs j ON j.id=r.job_id WHERE j.ref=?').get(ref).n
+  const key = { jti: crypto.randomUUID(), exp: Math.floor(Date.now() / 1000) + 300 }
+  const month = await waiting('A'), late = await waiting('B'), forbidden = await waiting('C'), retired = await waiting('D', key)
+  assert.equal(Date.parse(month.expires_at), Date.now() + 30 * DAY)
+
+  // The owner's sign-in lasts a week; this is the same person answering on a later day.
+  sql.prepare('UPDATE oa_sessions SET expires_at=expires_at+?').run(60 * DAY)
+  t.mock.timers.tick(DAY)
+  const iat = Math.floor(Date.now() / 1000), { signer } = context
+  const revocation = await signJws(signer.privateKey, signer.kid, 'rer-agent-access-revocation+jwt', { iss: signer.issuer, aud: origin,
+    installation_id: signer.installationId, business: context.business, token_id: key.jti, token_exp: key.exp, iat, exp: iat + 120 })
+  assert.equal((await send('/api/rer/agent-access/revoke', { revocation })).status, 200)
+  t.mock.timers.tick(28 * DAY)
+  await adopt(held)
+  assert.equal(pending(await ask('A')).id, month.id)
+  // Two yeses at once: one runs it, the other finds it running or done. A later yes changes nothing.
+  for (const state of await Promise.all([month.yes(), month.yes()])) assert.match(state, /^execut(ed|ing)$/)
+  assert.equal(await month.yes(), 'executed')
+  const receipt = (await ask('A'))._meta['com.runeditrun/receipt']
+  assert.equal(receipt.approval_id, month.id)
+  assert.deepEqual((await ask('A'))._meta['com.runeditrun/receipt'], receipt)
+  assert.equal(prepared('A'), 1)
+  assert.equal(await retired.yes(), 'refused')
+
+  const blocked = autonomousPolicy()
+  blocked.rules.push({ id: 'contact', class: 'sensitive', do: 'blocked' })
+  await adopt(blocked)
+  assert.equal(await forbidden.yes(), 'refused')
+  t.mock.timers.tick(2 * DAY)
+  await adopt(held)
+  assert.equal(await late.yes(), 'approval_expired')
+  assert.equal(code(await ask('B')), 'approval_expired')
+  assert.deepEqual(['B', 'C', 'D'].map(prepared), [0, 0, 0])
 })

@@ -1,7 +1,7 @@
 {
-  "version": "0.1.0",
-  "previousVersion": null,
-  "publicReleaseNotes": "Doorplate keeps one record of business facts, compares public listings with it, prepares one honest review request for each job, collects reviews once, keeps approved replies with their proof and shows the numbers by site and month.",
+  "version": "0.1.1",
+  "previousVersion": "0.1.0",
+  "publicReleaseNotes": "When an agent needs a person's yes, the person now has 30 days to answer, or as long as company policy says. Before, a waiting request ended with the agent's sign-in key, after about five minutes. A yes runs the act once; a no, Stop, unpairing, a revoked key, agent or consent, or a policy that now forbids the act ends it, and then nothing runs. Requests already waiting at this update keep their short deadline: ask the agent again. A policy you saved with a shorter wait keeps it; change the wait to P30D to get 30 days. If you undo to the previous release, do not answer requests made on this one until you have updated again, because a yes there after the agent's key has ended closes the request for good and nothing runs. No database migration. No money fault is known: Doorplate moves no money, and its changelog and docs name none.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -30,5 +30,5 @@
     "0025_doorplate.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "First version. Install with an empty store and apply migrations 0001 to 0025."
+  "agentUpdateInstructions": "Update in place from 0.1.0; there is no new migration. A request waiting from 0.1.0 keeps its short deadline: once it has expired, make the same call again with a new idempotency_key and the new request waits 30 days, or as long as company policy says. After an approval wait, send the same call with the same idempotency_key to get the result. Your own key may end while the request waits; get a new one and keep the same idempotency_key."
 }
