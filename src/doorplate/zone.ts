@@ -11,7 +11,8 @@ const format = (zone: string, options: Intl.DateTimeFormatOptions, at: string) =
 export function checkZone(value: string) {
   const zone = value.trim()
   try {
-    if (/^(UTC|[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+)$/i.test(zone)) {
+    // Etc/GMT+10 is such an offset too, with the sign the other way round.
+    if (/^(UTC|[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+)$/i.test(zone) && !/^etc\/(?!utc$)/i.test(zone)) {
       const known = new Intl.DateTimeFormat('en-GB', { timeZone: zone }).resolvedOptions().timeZone
       return known.toLowerCase() === zone.toLowerCase() ? known : zone
     }

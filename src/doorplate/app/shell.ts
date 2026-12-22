@@ -46,8 +46,8 @@ const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], months = ['Jan',
 export const whenIn = (zone: string | null) => (value: string | null | undefined, time = false) => {
   if (!value) return '<span class="unknown">unknown</span>'
   const timed = time && value.length > 10
-  const date = new Date(timed ? value : dayOf(zone, value))
-  return `<time datetime="${e(value)}" title="${days[date.getUTCDay()]} ${e(value)}">${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}${timed ? ` ${value.slice(11, 16)} UTC` : zone || value.length <= 10 ? '' : ' (UTC)'}</time>`
+  const shown = timed ? value : dayOf(zone, value), date = new Date(shown)
+  return `<time datetime="${e(value)}" title="${days[date.getUTCDay()]} ${e(shown)}">${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}${timed ? ` ${value.slice(11, 16)} UTC` : zone || value.length <= 10 ? '' : ' (UTC)'}</time>`
 }
 export const monthName = (month: string) => `${months[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`
 export const unknown = (why = 'unknown') => `<span class="unknown">${e(why)}</span>`

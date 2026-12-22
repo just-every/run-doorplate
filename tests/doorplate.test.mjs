@@ -72,7 +72,7 @@ test('one honest request, one follow-up, and an opt-out that nothing undoes', as
   const undated = await read('request.read', { request_id: second.request_id })
   assert.match(undated.text, /Earlier we asked/)
   assert.match(undated.date_advice, /time_zone/)
-  assert.equal(await refused('fact.save', { time_zone: '+10:00', source: 'Owner' }), 'invalid_arguments')
+  for (const time_zone of ['+10:00', 'Etc/GMT+10']) assert.equal(await refused('fact.save', { time_zone, source: 'Owner' }), 'invalid_arguments', time_zone)
   await write('fact.save', { time_zone: 'Australia/Melbourne', source: 'Owner' })
   const theirs = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(Date.parse(late) + 86_400_000)
   assert.ok((await read('request.read', { request_id: second.request_id })).text.includes(`On ${theirs} we asked`))
