@@ -1,0 +1,32 @@
+import { type Bindings, operatorAuth } from '../auth.server'
+import { createBusinessSettings } from '../modules/business-settings/index.ts'
+import branding from '../branding.json'
+import { workspaceRole } from './access.ts'
+import { agentResponse } from './agent/index.ts'
+import { app } from './app/index.ts'
+import { problem } from './app/shell.ts'
+import { stopPage } from './app/stop.ts'
+import { Invalid } from './model.ts'
+
+export async function doorplate(request: Request, env: Bindings) {
+  const { pathname } = new URL(request.url)
+  const business = () => createBusinessSettings({ db: env.DB, trust: env.RER_BUSINESS_TRUST,
+    business: { settings: 1, values: ['display_name'], team: { roles: { admin: 'member', member: 'member' } } }, team: operatorAuth(env).businessTeam })
+  const name = async () => (await business().publicBrand()).displayName ?? branding.name
+  const base = { db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString() }
+  try {
+    if (pathname === '/api/rer/business-settings') return await business().handle(request)
+    if (pathname.startsWith('/stop/')) return await stopPage({ ...base, actor: 'The customer' }, request, await name())
+    if (pathname === '/app' || pathname.startsWith('/app/')) {
+      const session = await operatorAuth(env).getSession(request)
+      if (!session) return new Response(null, { status: 303, headers: { Location: '/signin', 'Cache-Control': 'no-store' } })
+      const role = workspaceRole({ role: session.operator.role, active: session.operator.status === 'active' })
+      if (!role) throw new Invalid('Your account has no access to this workspace.', 'forbidden')
+      return await app({ ...base, actor: session.operator.displayName || session.operator.email }, request, await name(), role)
+    }
+    return await agentResponse(request, env)
+  } catch (error) {
+    if (!(error instanceof Invalid)) throw error
+    return new Response(problem(branding.name, error.message).replaceAll('Not saved', 'Not available').replace('Go back and change it', 'Go back'), { status: error.status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
+  }
+}

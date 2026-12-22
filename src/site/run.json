@@ -1,0 +1,10 @@
+{
+  "name": "Doorplate",
+  "repository": "https://github.com/just-every/run-doorplate",
+  "clone": "npx -y @runeditrun/rer dev just-every/run-doorplate",
+  "licence": "MIT",
+  "docs": true,
+  "paths": {
+    "product": null
+  }
+}

@@ -1,0 +1,42 @@
+# Look after listings and reviews through MCP
+
+Connect to `/mcp` on the installation. Every tool name starts with `doorplate.`. Company policy decides what you may do alone. If a call waits for approval, the answer names it. Give each write its own `idempotency_key` and repeat the same key after a lost answer.
+
+## Start
+
+Call `doorplate.workspace.read`. It returns what to do next, with the tool for each step. Come back to it after each step. Then call `doorplate.rules.read` before you prepare the first request.
+
+## Facts and listings
+
+1. Ask a person who may speak for the company for the facts. Save them with `doorplate.fact.save`, with `source`, `confirmed_by` and `confirmed_at`. Do not take a fact from a listing, because the listing may be wrong.
+2. Search each site buyers use. Save what you found with `doorplate.listing.save`, or save `not_found: true` with what you searched for as evidence.
+3. Open the listing and record it with `doorplate.listing.record_reading`. `copy` is the text of the page. Enter each value as the page writes it. Put fields you looked for in vain into `not_shown`.
+4. Read `doorplate.listing.compare`. Give the owner each correction in order, or enter it yourself where you have your own permitted access. Record it with `doorplate.correction.record`. Read the page again some days later. Only that shows the correction as fixed.
+
+```json
+{"listing_id":"listing-…","read_at":"2026-03-04T10:05:00Z","read_by":"Agent","copy":"Ashby Chimney Sweeps\nPhone: 01632 960199\nMonday 09:00-17:00","phone":"01632 960199","hours":{"mon":["09:00-17:00"]},"hours_text":"Monday 09:00-17:00","not_shown":["address"]}
+```
+
+## Requests
+
+1. Record every finished job with `doorplate.job.record`. Leave nobody out because they may be unhappy.
+2. Prepare the request with `doorplate.request.prepare`. If the site forbids asking, or there is no note about it, the call is refused. Read the site's own page and save a note with `doorplate.rules.save`.
+3. Right before sending, call `doorplate.request.read`. Send only if `may_send` is true. Send the words unchanged with whatever sends the company's mail, or hand them to the owner. Doorplate sends nothing.
+4. Record the outcome with `doorplate.request.record` and its proof, such as the message id.
+5. After five days `doorplate.request.list` shows which jobs may get a follow-up. Look for new reviews first and match them to jobs with `doorplate.review.match`.
+6. When someone wants no more messages, call `doorplate.optout.record` at once. It is final.
+
+## Reviews and answers
+
+1. Record reviews with `doorplate.review.record`, or a file with `doorplate.review.import`. The same review is stored once.
+2. Draft an answer with `doorplate.reply.draft` and give the owner the `approve_at` address. Only a signed-in person can approve.
+3. Post the approved words, or have the owner post them. Then call `doorplate.reply.record_live` with a copy of the page that shows them.
+4. If no answer is needed, call `doorplate.review.close` with the reason.
+
+## Numbers
+
+`doorplate.number.read` gives rating, number, time to an answer and enquiries by site and month. `null` means that nobody recorded it. Say unknown, never zero. Record enquiries with `doorplate.enquiry.record` only from a number someone counted.
+
+## When a call is refused
+
+The answer gives the reason and the next step. A refused call changes nothing. Do not reword a request until it passes a rule. Do what the rule says.

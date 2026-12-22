@@ -1,0 +1,17 @@
+*{box-sizing:border-box}
+:root{--ink:var(--rer-brand-accent);--gray:#4a4f70;--line:#dcdfed;--shadow:0 14px 34px -16px #1f234240,0 3px 8px #1f23420a}
+body{margin:0;color:#1f2342;font:17px/1.55 Outfit,"Outfit Fallback",sans-serif;background:#f4f5fb}
+a{color:var(--ink);text-underline-offset:.3em;text-decoration-thickness:1px}
+:focus-visible{outline:3px solid #6f78d8;outline-offset:3px}
+h1,h2,h3,p,figure,blockquote,ul,ol,dl,dd{margin:0}
+.mast,.mast nav,.word,.launch{display:flex;align-items:center}
+.mast{max-width:1180px;margin:auto;padding:18px 24px;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.mast nav{gap:clamp(14px,2.6vw,34px)}
+.mast a{text-decoration:none}
+.mast nav a:not(.launch):hover{text-decoration:underline}
+.word{font-size:27px;font-weight:740;letter-spacing:-.01em;gap:11px;color:#1f2342}
+.launch{display:inline-flex;justify-content:center;gap:10px;font-weight:600;padding:12px 24px;background:var(--ink);color:white;border-radius:10px;text-decoration:none}
+.launch:hover{filter:brightness(1.18)}
+.mast .launch{padding:9px 17px;font-size:16px}
+footer.mast{border-top:1px solid var(--line);margin-top:70px}
+@media(max-width:620px){.mast{padding:14px 16px}.word{font-size:23px}.word img{width:32px;height:32px}.mast nav{font-size:16px}}

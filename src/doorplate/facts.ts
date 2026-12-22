@@ -1,0 +1,91 @@
+import { type Context, type Input, Invalid, instant, text, webAddress } from './model.ts'
+import { write } from './write.ts'
+
+export const fields = ['name', 'phone', 'website', 'address', 'service_area', 'hours', 'category', 'services', 'links'] as const
+export type Field = typeof fields[number]
+export const labels: Record<Field, string> = {
+  name: 'Name', phone: 'Phone', website: 'Website', address: 'Address', service_area: 'Service area',
+  hours: 'Hours', category: 'Category', services: 'Services', links: 'Links',
+}
+export const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+/** Opening times by day. An empty list means closed. A day that is left out is unknown. */
+export type Hours = Partial<Record<typeof weekdays[number], string[]>>
+export type Value = string | string[] | Hours
+
+export interface Fact {
+  field: Field
+  /** Null when the company does not publish this fact. */
+  value: Value | null
+  published: boolean
+  source: string
+  confirmed_by: string | null
+  confirmed_at: string | null
+  recorded_by: string
+  recorded_at: string
+}
+
+interface Row extends Omit<Fact, 'value' | 'published'> { value: string | null }
+const fact = ({ value, ...row }: Row): Fact => ({ ...row, value: value === null ? null : JSON.parse(value), published: value !== null })
+const columns = 'field, value, source, confirmed_by, confirmed_at, recorded_by, recorded_at'
+
+export function checkHours(value: Hours, key = 'hours'): Hours {
+  const kept: Hours = {}
+  for (const weekday of weekdays) {
+    const spans = value[weekday]
+    if (!spans) continue
+    kept[weekday] = [...spans].sort()
+    for (const span of spans) {
+      const [from, to] = span.split('-')
+      if (from === to) throw new Invalid(`${key}.${weekday}: ${span} has no length. Use 00:00-24:00 for open all day and an empty list for closed.`)
+    }
+  }
+  if (!Object.keys(kept).length) throw new Invalid(`${key} needs at least one day.`)
+  return kept
+}
+
+function checked(field: Field, value: unknown): Value {
+  if (field === 'hours') return checkHours(value as Hours)
+  if (field === 'website') return webAddress(value, field)
+  if (field === 'services') return (value as string[]).map(item => item.trim())
+  if (field === 'links') return (value as string[]).map(item => webAddress(item, field))
+  const kept = String(value).trim()
+  if (field === 'phone' && kept.replace(/\D/g, '').length < 6) throw new Invalid('phone needs at least 6 digits.')
+  return kept
+}
+
+export async function currentFacts(ctx: Pick<Context, 'db'>): Promise<Partial<Record<Field, Fact>>> {
+  const { results } = await ctx.db.prepare(`SELECT ${columns} FROM doorplate_facts
+    WHERE id IN (SELECT max(id) FROM doorplate_facts GROUP BY field)`).all<Row>()
+  return Object.fromEntries(results.map(row => [row.field, fact(row)]))
+}
+
+export async function saveFacts(ctx: Context, input: Input) {
+  const hidden = (input.not_published ?? []) as Field[]
+  const given = fields.filter(field => input[field] !== undefined)
+  const both = given.find(field => hidden.includes(field))
+  if (both) throw new Invalid(`${both} has a value and is also listed in not_published. Give one of them.`)
+  const saved = [...given, ...new Set(hidden)]
+  if (!saved.length) throw new Invalid(`Give at least one fact: ${fields.join(', ')}, or name it in not_published.`)
+  const by = text(input, 'confirmed_by')
+  if (!by !== (input.confirmed_at === undefined)) throw new Invalid('Give confirmed_by and confirmed_at together: who confirmed the fact and when. Leave both out if nobody has confirmed it yet.')
+  const at = by ? instant(ctx, input, 'confirmed_at') : null
+  const rows = saved.map(field => ctx.db.prepare(`INSERT INTO doorplate_facts (${columns}) VALUES (?,?,?,?,?,?,?)`)
+    .bind(field, hidden.includes(field) ? null : JSON.stringify(checked(field, input[field])),
+      text(input, 'source'), by, at, ctx.actor, ctx.now))
+  await write(ctx, rows[0]!, rows.slice(1))
+  return { saved, ...await readFacts(ctx, {}) }
+}
+
+export async function readFacts(ctx: Context, input: Input) {
+  const current = await currentFacts(ctx)
+  const field = input.field as Field | undefined
+  const history = field ? (await ctx.db.prepare(`SELECT ${columns} FROM doorplate_facts WHERE field=? ORDER BY id DESC LIMIT 50`)
+    .bind(field).all<Row>()).results.map(fact) : undefined
+  return {
+    facts: fields.flatMap(name => current[name] && (!field || field === name) ? [current[name]] : []),
+    unknown: fields.filter(name => !current[name] && (!field || field === name)),
+    ...(history ? { history } : {}),
+  }
+}
+
+export const companyName = (facts: Partial<Record<Field, Fact>>) => facts.name?.value as string | undefined

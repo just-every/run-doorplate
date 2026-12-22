@@ -1,0 +1,2233 @@
+{
+  "witness": {
+    "tool": "doorplate.workspace.read",
+    "args": {}
+  },
+  "journey": [
+    {
+      "id": "workspace.read",
+      "tool": "doorplate.workspace.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "connection.read",
+      "tool": "doorplate.connection.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "rules.read",
+      "tool": "doorplate.rules.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "fact.save",
+      "tool": "doorplate.fact.save",
+      "args": {
+        "name": "Ashby Chimney Sweeps",
+        "phone": "01632 960144",
+        "website": "https://ashby.example",
+        "hours": {
+          "mon": [
+            "08:00-17:00"
+          ],
+          "sat": []
+        },
+        "not_published": [
+          "address"
+        ],
+        "source": "Owner, by phone",
+        "confirmed_by": "Ines Ashby",
+        "confirmed_at": "2026-03-02T09:00:00Z"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "fact.read",
+      "tool": "doorplate.fact.read",
+      "args": {
+        "field": "phone"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "listing.save",
+      "tool": "doorplate.listing.save",
+      "args": {
+        "site": "google",
+        "url": "https://maps.google.example/ashby-sweeps",
+        "review_url": "https://maps.google.example/ashby-sweeps/review",
+        "ownership": "claimed",
+        "evidence": "The owner showed the profile editor.",
+        "seen_at": "2026-03-04T10:00:00Z"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "listing.record_reading",
+      "tool": "doorplate.listing.record_reading",
+      "args": {
+        "listing_id": {
+          "$from": "listing.save",
+          "pointer": "/listing/id"
+        },
+        "read_at": "2026-03-04T10:05:00Z",
+        "read_by": "Agent",
+        "copy": "Ashby Chimney Sweeps\n4.6 (12 reviews)\nChimney sweep\nPhone: 01632 960199\nWebsite: https://ashby.example\nMonday 09:00-17:00, Saturday Closed\nMara L. 5 stars\nOn time, tidy and clear about the cracked pot.\nJon P. 2 stars\nNobody came on Tuesday.",
+        "name": "Ashby Chimney Sweeps",
+        "phone": "01632 960199",
+        "website": "https://ashby.example",
+        "hours": {
+          "mon": [
+            "09:00-17:00"
+          ],
+          "sat": []
+        },
+        "hours_text": "Monday 09:00-17:00, Saturday Closed",
+        "not_shown": [
+          "address"
+        ],
+        "rating": 4.6,
+        "review_count": 12
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "listing.compare",
+      "tool": "doorplate.listing.compare",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "listing.read",
+      "tool": "doorplate.listing.read",
+      "args": {
+        "listing_id": {
+          "$from": "listing.save",
+          "pointer": "/listing/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "correction.record",
+      "tool": "doorplate.correction.record",
+      "args": {
+        "listing_id": {
+          "$from": "listing.save",
+          "pointer": "/listing/id"
+        },
+        "field": "phone",
+        "entered": "01632 960144",
+        "submitted_at": "2026-03-04T11:00:00Z",
+        "submitted_by": "Ines Ashby",
+        "evidence": "The profile said: your edit is under review."
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "rules.save",
+      "tool": "doorplate.rules.save",
+      "args": {
+        "site": "Sweep Directory",
+        "asking": "allowed",
+        "note": "Members may ask customers for an honest review.",
+        "quote": "Members may invite any customer to leave a review.",
+        "source_url": "https://sweeps.example/rules",
+        "read_at": "2026-03-04T12:00:00Z"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "job.record",
+      "tool": "doorplate.job.record",
+      "args": {
+        "ref": "J-101",
+        "finished_on": "2026-03-05",
+        "what": "Swept two flues",
+        "name": "Mara",
+        "email": "mara@example.invalid"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "job.cancelled",
+      "tool": "doorplate.job.record",
+      "args": {
+        "ref": "J-102",
+        "finished_on": "2026-03-05",
+        "name": "Cancelled visit"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "job.skip",
+      "tool": "doorplate.job.skip",
+      "args": {
+        "ref": "J-102",
+        "reason": "job_cancelled"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "request.prepare",
+      "tool": "doorplate.request.prepare",
+      "args": {
+        "ref": "J-101",
+        "site": "google"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "request.read",
+      "tool": "doorplate.request.read",
+      "args": {
+        "request_id": {
+          "$from": "request.prepare",
+          "pointer": "/request_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "request.list",
+      "tool": "doorplate.request.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "request.record",
+      "tool": "doorplate.request.record",
+      "args": {
+        "request_id": {
+          "$from": "request.prepare",
+          "pointer": "/request_id"
+        },
+        "outcome": "not_sent",
+        "at": {
+          "$from": "request.read",
+          "pointer": "/prepared_at"
+        },
+        "by": "Agent",
+        "evidence": "No mail system in this trial."
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "optout.record",
+      "tool": "doorplate.optout.record",
+      "args": {
+        "email": "someone@example.invalid",
+        "said_at": "2026-03-06T09:00:00Z",
+        "evidence": "Said so on the phone."
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "review.record",
+      "tool": "doorplate.review.record",
+      "args": {
+        "listing_id": {
+          "$from": "listing.save",
+          "pointer": "/listing/id"
+        },
+        "read_at": "2026-03-07T09:00:00Z",
+        "read_by": "Agent",
+        "copy": "Ashby Chimney Sweeps\n4.6 (12 reviews)\nChimney sweep\nPhone: 01632 960199\nWebsite: https://ashby.example\nMonday 09:00-17:00, Saturday Closed\nMara L. 5 stars\nOn time, tidy and clear about the cracked pot.\nJon P. 2 stars\nNobody came on Tuesday.",
+        "reviews": [
+          {
+            "reviewer": "Mara L.",
+            "rating": 5,
+            "text": "On time, tidy and clear about the cracked pot.",
+            "posted_at": "2026-03-06"
+          },
+          {
+            "reviewer": "Jon P.",
+            "rating": 2,
+            "text": "Nobody came on Tuesday.",
+            "posted_at": "2026-03-05"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "review.import",
+      "tool": "doorplate.review.import",
+      "args": {
+        "listing_id": {
+          "$from": "listing.save",
+          "pointer": "/listing/id"
+        },
+        "format": "csv",
+        "data": "reviewer,rating,text,date\nMara L.,5,\"On time, tidy and clear about the cracked pot.\",2026-03-06\nTess W.,4,Good job.,2026-03-01\n",
+        "source": "Owner's export",
+        "exported_at": "2026-03-07T10:00:00Z"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "review.read",
+      "tool": "doorplate.review.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "review.match",
+      "tool": "doorplate.review.match",
+      "args": {
+        "review_id": {
+          "$from": "review.read",
+          "pointer": "/reviews/0/review_id"
+        },
+        "ref": "J-101"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "review.close",
+      "tool": "doorplate.review.close",
+      "args": {
+        "review_id": {
+          "$from": "review.read",
+          "pointer": "/reviews/2/review_id"
+        },
+        "reason": "Thanked in person."
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "reply.draft",
+      "tool": "doorplate.reply.draft",
+      "args": {
+        "review_id": {
+          "$from": "review.read",
+          "pointer": "/reviews/1/review_id"
+        },
+        "text": "We are sorry that nobody came on Tuesday. Please call us and we will come this week."
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "reply.record_live",
+      "tool": "doorplate.reply.record_live",
+      "args": {
+        "review_id": {
+          "$from": "review.read",
+          "pointer": "/reviews/0/review_id"
+        },
+        "read_at": "2026-03-08T09:00:00Z",
+        "read_by": "Agent",
+        "posted_at": "2026-03-07",
+        "text": "Thank you, Mara.",
+        "copy": "Mara L. Response from the owner: Thank you, Mara."
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "enquiry.record",
+      "tool": "doorplate.enquiry.record",
+      "args": {
+        "site": "google",
+        "month": "2026-03",
+        "number": 14,
+        "source": "Owner's call log"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "number.read",
+      "tool": "doorplate.number.read",
+      "args": {
+        "months": 12
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "person.erase",
+      "tool": "doorplate.person.erase",
+      "args": {
+        "email": "someone@example.invalid"
+      },
+      "expect": [
+        {
+          "class": "destructive"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    }
+  ],
+  "schema": "rer-agent-surface/1",
+  "seed": "doorplate",
+  "specialist": "reputation",
+  "capabilities": [
+    "tools",
+    "policy",
+    "pause",
+    "audit",
+    "idempotency",
+    "prompts"
+  ],
+  "tools": [
+    {
+      "name": "doorplate.connection.read",
+      "scope": "doorplate:workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "CONNECT-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.correction.record",
+      "scope": "doorplate:listings:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "LIST-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "pattern": "^listing-[0-9a-f-]{36}$"
+          },
+          "field": {
+            "enum": [
+              "name",
+              "phone",
+              "website",
+              "address",
+              "service_area",
+              "hours",
+              "category",
+              "services",
+              "links",
+              "listing"
+            ]
+          },
+          "entered": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "What was entered on the site."
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When it was submitted."
+          },
+          "submitted_by": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "What shows it was submitted, such as the site's confirmation."
+          }
+        },
+        "required": [
+          "listing_id",
+          "field",
+          "entered",
+          "submitted_at",
+          "submitted_by",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.enquiry.record",
+      "scope": "doorplate:numbers:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "NUM-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "google, yelp, nextdoor, g2, capterra, or the name of any other site or directory."
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "description": "YYYY-MM"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "Where the number comes from, such as \"Owner's call log\" or the site's own statistics page."
+          }
+        },
+        "required": [
+          "site",
+          "month",
+          "number",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.fact.read",
+      "scope": "doorplate:facts:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "FACT-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "enum": [
+              "name",
+              "phone",
+              "website",
+              "address",
+              "service_area",
+              "hours",
+              "category",
+              "services",
+              "links"
+            ],
+            "description": "One fact with its earlier versions."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.fact.save",
+      "scope": "doorplate:facts:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "FACT-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "The company's own site."
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "service_area": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "Towns, postcodes or a radius, separated by commas."
+          },
+          "hours": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "mon": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "tue": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "wed": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "thu": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "fri": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "sat": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "sun": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              }
+            },
+            "description": "By day: {\"mon\":[\"08:00-17:30\"],\"sat\":[]}. An empty list means closed. Leave out a day nobody knows."
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "services": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 60,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+            }
+          },
+          "links": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "maxLength": 2048,
+              "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+              "description": "A public page such as a booking page."
+            }
+          },
+          "not_published": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "name",
+                "phone",
+                "website",
+                "address",
+                "service_area",
+                "hours",
+                "category",
+                "services",
+                "links"
+              ]
+            },
+            "description": "Facts the company does not want shown, for example [\"address\"] when it works from a home."
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "Where these values come from, for example \"Owner, by phone\" or the company's own contact page."
+          },
+          "confirmed_by": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "The person of the company who confirmed them. Leave out if nobody has."
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When that person confirmed them."
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.job.record",
+      "scope": "doorplate:requests:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "The company's own number for the job, invoice, order or case."
+          },
+          "kind": {
+            "enum": [
+              "finished_job",
+              "good_moment"
+            ],
+            "description": "A finished job, or a moment such as a solved support case or a renewal."
+          },
+          "finished_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "maxLength": 10
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40
+              }
+            ],
+            "description": "The day it finished or happened."
+          },
+          "what": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "What was done. Not a guess at how the customer felt."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "How to address the customer."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "another_job": {
+            "const": true,
+            "description": "Only when the same customer really had a second job on the same day."
+          }
+        },
+        "required": [
+          "ref",
+          "finished_on"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.job.skip",
+      "scope": "doorplate:requests:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "pattern": "^job-[0-9a-f-]{36}$"
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "reason": {
+            "enum": [
+              "no_contact",
+              "no_site_allows_asking",
+              "job_cancelled",
+              "not_a_customer",
+              "too_long_ago",
+              "asked_for_another_job"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.listing.compare",
+      "scope": "doorplate:listings:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "LIST-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "pattern": "^listing-[0-9a-f-]{36}$"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.listing.read",
+      "scope": "doorplate:listings:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "LIST-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "pattern": "^listing-[0-9a-f-]{36}$",
+            "description": "One listing with what it says and all its readings."
+          },
+          "reading_id": {
+            "type": "string",
+            "pattern": "^reading-[0-9a-f-]{36}$",
+            "description": "One reading with its full copy."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.listing.record_reading",
+      "scope": "doorplate:listings:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "LIST-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "pattern": "^listing-[0-9a-f-]{36}$"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "The page read, if it is not the address on record."
+          },
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When the page was read."
+          },
+          "read_by": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Who read the page: your name as an agent, or the person who pasted it."
+          },
+          "copy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200000,
+            "description": "The text of the public page as read, word for word. Leave out nothing you rely on. Write link targets and star pictures as you saw them."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "As the page shows it, for example ashby.example."
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "service_area": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "Towns, postcodes or a radius, separated by commas."
+          },
+          "hours": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "mon": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "tue": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "wed": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "thu": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "fri": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "sat": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              },
+              "sun": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                }
+              }
+            },
+            "description": "By day: {\"mon\":[\"08:00-17:30\"],\"sat\":[]}. An empty list means closed. Leave out a day nobody knows."
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "services": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 60,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+            }
+          },
+          "links": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 2048,
+              "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+            }
+          },
+          "hours_text": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "The lines of the page that show the hours, word for word. Required with hours."
+          },
+          "not_shown": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "name",
+                "phone",
+                "website",
+                "address",
+                "service_area",
+                "hours",
+                "category",
+                "services",
+                "links"
+              ]
+            },
+            "description": "What you looked for and the page does not show. Leave out what this kind of site has no place for."
+          },
+          "rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "The average rating the page shows."
+          },
+          "review_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000,
+            "description": "The number of reviews the page shows."
+          }
+        },
+        "required": [
+          "listing_id",
+          "read_at",
+          "read_by",
+          "copy"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.listing.save",
+      "scope": "doorplate:listings:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "LIST-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "google, yelp, nextdoor, g2, capterra, or the name of any other site or directory."
+          },
+          "listing_id": {
+            "type": "string",
+            "pattern": "^listing-[0-9a-f-]{36}$",
+            "description": "Correct a listing on record."
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "The public address of the listing."
+          },
+          "not_found": {
+            "const": true,
+            "description": "You searched the site and the company is not there."
+          },
+          "review_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "The page where a customer writes a review. Requests carry this link."
+          },
+          "ownership": {
+            "enum": [
+              "claimed",
+              "unclaimed",
+              "unknown"
+            ],
+            "description": "claimed only if the page or the owner's account shows it."
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "What shows this: what the page displayed, or what you searched for and where."
+          },
+          "seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When you saw it."
+          }
+        },
+        "required": [
+          "evidence",
+          "seen_at"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.number.read",
+      "scope": "doorplate:numbers:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "NUM-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "google, yelp, nextdoor, g2, capterra, or the name of any other site or directory."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.optout.record",
+      "scope": "doorplate:people:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^request-[0-9a-f-]{36}$"
+          },
+          "job_id": {
+            "type": "string",
+            "pattern": "^job-[0-9a-f-]{36}$"
+          },
+          "said_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When the person said it."
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "How the person said it."
+          }
+        },
+        "required": [
+          "said_at",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.person.erase",
+      "scope": "doorplate:people:manage",
+      "readOnly": false,
+      "classes": [
+        "destructive",
+        "sensitive"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^request-[0-9a-f-]{36}$"
+          },
+          "job_id": {
+            "type": "string",
+            "pattern": "^job-[0-9a-f-]{36}$"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.reply.draft",
+      "scope": "doorplate:reviews:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "REPLY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "pattern": "^review-[0-9a-f-]{36}$"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "The answer in the company's name. Thank the person or deal with what went wrong. No private details about the customer."
+          }
+        },
+        "required": [
+          "review_id",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.reply.record_live",
+      "scope": "doorplate:reviews:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "REPLY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "pattern": "^review-[0-9a-f-]{36}$"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "The address where the reply can be seen, if it is not the listing's."
+          },
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When you saw it live."
+          },
+          "read_by": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Who read the page: your name as an agent, or the person who pasted it."
+          },
+          "copy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200000,
+            "description": "The text of the public page as read, word for word. Leave out nothing you rely on. Write link targets and star pictures as you saw them."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "The words that are live, if they differ from the approved ones."
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "maxLength": 10
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40
+              }
+            ],
+            "description": "When it was posted. Without it the answer time stays unknown."
+          }
+        },
+        "required": [
+          "review_id",
+          "read_at",
+          "read_by",
+          "copy"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.request.list",
+      "scope": "doorplate:requests:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "not_asked",
+              "to_send",
+              "waiting",
+              "follow_up_due",
+              "finished",
+              "reviewed",
+              "skipped",
+              "opted_out",
+              "erased"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.request.prepare",
+      "scope": "doorplate:requests:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "RULE-001",
+        "ASK-001",
+        "ASK-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "pattern": "^job-[0-9a-f-]{36}$"
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "The company's own number for the job."
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Which site to ask for. Needed only when several allow asking."
+          },
+          "listing_id": {
+            "type": "string",
+            "pattern": "^listing-[0-9a-f-]{36}$"
+          },
+          "personal_line": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Optional. One sentence that names the work. No praise, reward, link or hint at what to write."
+          },
+          "follow_up": {
+            "const": true,
+            "description": "Prepare the one follow-up."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.request.read",
+      "scope": "doorplate:requests:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-001",
+        "ASK-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "pattern": "^request-[0-9a-f-]{36}$"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.request.record",
+      "scope": "doorplate:requests:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-001",
+        "ASK-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "pattern": "^request-[0-9a-f-]{36}$"
+          },
+          "outcome": {
+            "enum": [
+              "sent",
+              "handed_over",
+              "not_sent"
+            ],
+            "description": "handed_over: the owner gave it to the customer or took it to send."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When it happened."
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "The mail system or person that did it."
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "What proves it, such as the message id from the mail system, or the owner's words."
+          }
+        },
+        "required": [
+          "request_id",
+          "outcome",
+          "at",
+          "by",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.review.close",
+      "scope": "doorplate:reviews:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "REVIEW-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "pattern": "^review-[0-9a-f-]{36}$"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "Why it needs no answer."
+          }
+        },
+        "required": [
+          "review_id",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.review.import",
+      "scope": "doorplate:reviews:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "REVIEW-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "pattern": "^listing-[0-9a-f-]{36}$"
+          },
+          "format": {
+            "enum": [
+              "csv",
+              "google_json"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 700000
+          },
+          "columns": {
+            "type": "object",
+            "properties": {
+              "reviewer": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+              },
+              "rating": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+              },
+              "posted_at": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+              },
+              "site_ref": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+              },
+              "owner_reply": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+              },
+              "owner_reply_at": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "description": "Heading of the file for each part, when the headings are unusual: {\"text\":\"Pros and cons\"}."
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Where the file came from."
+          },
+          "exported_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When the file was made."
+          }
+        },
+        "required": [
+          "listing_id",
+          "format",
+          "data",
+          "source",
+          "exported_at"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.review.match",
+      "scope": "doorplate:reviews:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "REVIEW-001",
+        "ASK-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "pattern": "^review-[0-9a-f-]{36}$"
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "The company's own number for the job this review is about."
+          }
+        },
+        "required": [
+          "review_id",
+          "ref"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.review.read",
+      "scope": "doorplate:reviews:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "REVIEW-001",
+        "REPLY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "pattern": "^review-[0-9a-f-]{36}$"
+          },
+          "state": {
+            "enum": [
+              "new",
+              "draft",
+              "approved",
+              "answered",
+              "closed"
+            ]
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "google, yelp, nextdoor, g2, capterra, or the name of any other site or directory."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.review.record",
+      "scope": "doorplate:reviews:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "REVIEW-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "pattern": "^listing-[0-9a-f-]{36}$"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "The page read, if it is not the address on record."
+          },
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When the page was read."
+          },
+          "read_by": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Who read the page: your name as an agent, or the person who pasted it."
+          },
+          "copy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200000,
+            "description": "The text of the public page as read, word for word. Leave out nothing you rely on. Write link targets and star pictures as you saw them."
+          },
+          "rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "The average rating the page shows."
+          },
+          "review_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000,
+            "description": "The number of reviews the page shows."
+          },
+          "reviews": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "reviewer": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+                  "description": "The name as shown."
+                },
+                "rating": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10,
+                  "description": "The rating of this review."
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 20000,
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                  "description": "The review, word for word."
+                },
+                "posted_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "maxLength": 10
+                    },
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 40
+                    }
+                  ],
+                  "description": "When it was posted, if the page shows a date. Leave out \"2 weeks ago\"."
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+                  "description": "The address of this review."
+                },
+                "site_ref": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+                  "description": "The site's own id of this review."
+                },
+                "owner_reply": {
+                  "type": "string",
+                  "maxLength": 20000,
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                  "description": "An answer by the company that the page already shows."
+                },
+                "owner_reply_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "maxLength": 10
+                    },
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 40
+                    }
+                  ],
+                  "description": "When that answer was posted, if shown."
+                },
+                "edit_of": {
+                  "type": "string",
+                  "pattern": "^review-[0-9a-f-]{36}$",
+                  "description": "This is a changed version of a review on record."
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "listing_id",
+          "read_at",
+          "read_by",
+          "copy",
+          "reviews"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.rules.read",
+      "scope": "doorplate:rules:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "RULE-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "google, yelp, nextdoor, g2, capterra, or the name of any other site or directory."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.rules.save",
+      "scope": "doorplate:rules:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "RULE-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$",
+            "description": "google, yelp, nextdoor, g2, capterra, or the name of any other site or directory."
+          },
+          "asking": {
+            "enum": [
+              "allowed",
+              "forbidden",
+              "no_rule_found",
+              "unclear"
+            ],
+            "description": "May a business ask its customers for a review on this site? no_rule_found: you searched the site's rules and they say nothing."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "What the site says about asking, rewards and replies, in your own words."
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "The site's own sentence, word for word."
+          },
+          "source_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "The page of the site itself."
+          },
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "When you read it."
+          }
+        },
+        "required": [
+          "site",
+          "asking",
+          "note",
+          "quote",
+          "source_url",
+          "read_at"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.workspace.read",
+      "scope": "doorplate:workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "notTools": [],
+  "resources": []
+}

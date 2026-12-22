@@ -1,0 +1,115 @@
+{
+  "id": "doorplate",
+  "name": "Doorplate",
+  "version": "0.1.0",
+  "importScopes": [
+    "doorplate:reviews:write"
+  ],
+  "maturity": "initial",
+  "category": "marketing",
+  "spine": {
+    "id": "listing",
+    "record": "A public listing linked to the confirmed facts, what was read there, its reviews and their answers"
+  },
+  "description": "Keep public listings right, ask every customer once for an honest review and get answers live.",
+  "capabilities": [
+    {
+      "id": "listings",
+      "clauses": [
+        "FACT-001",
+        "LIST-001",
+        "LIST-002"
+      ]
+    },
+    {
+      "id": "requests",
+      "clauses": [
+        "RULE-001",
+        "ASK-001",
+        "ASK-002"
+      ]
+    },
+    {
+      "id": "reviews",
+      "clauses": [
+        "REVIEW-001",
+        "REPLY-001",
+        "NUM-001"
+      ]
+    }
+  ],
+  "nonGoals": [
+    "Choosing whom to ask by how happy they seem",
+    "Rewards for reviews",
+    "Writing reviews",
+    "Ranking or rating guarantees"
+  ],
+  "externals": [
+    {
+      "id": "cloudflare",
+      "required": true,
+      "why": "Worker hosting",
+      "data": [
+        "HTTP requests"
+      ],
+      "adapters": []
+    }
+  ],
+  "env": [],
+  "deploy": {
+    "healthPath": "/health",
+    "publicPaths": [
+      "/",
+      "/health",
+      "/signin",
+      "/stop/*"
+    ],
+    "notes": "Native owner sessions guard /app; unknown paths return real 404s; development and demo mail is suppressed."
+  },
+  "extensionPoints": {
+    "contributions": [],
+    "policies": [],
+    "events": [],
+    "slots": [],
+    "adapters": []
+  },
+  "limits": {
+    "status": "unmeasured"
+  },
+  "accessibility": {
+    "level": "WCAG 2.2 AA",
+    "status": "target; unaudited"
+  },
+  "operatingCost": {
+    "status": "unmeasured"
+  },
+  "composition": {
+    "base": "base",
+    "family": "marketing",
+    "edition": "doorplate",
+    "modules": [
+      "delivery-producer",
+      "job-queue",
+      "release",
+      "deploy-kit",
+      "site",
+      "container",
+      "demo-host",
+      "demo",
+      "first-run",
+      "integrations",
+      "mail",
+      "ai",
+      "portability",
+      "d1-transport",
+      "import-kit",
+      "erasure",
+      "dependencies",
+      "operator-auth",
+      "owner-claim",
+      "agent-door",
+      "specialist-events",
+      "agent-access-revocation"
+    ]
+  }
+}

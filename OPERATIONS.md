@@ -1,0 +1,96 @@
+# Doorplate operations
+
+Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.262 dev just-every/run-doorplate`.
+It clones Doorplate, installs dependencies, sets up a local owner and starts the app.
+For later runs, enter `run-doorplate` and run `rer dev`. Run first-party operations
+from the checkout root. `rer VERB` below means
+`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.262 VERB`, matching Doorplate's pin
+in `package.json`. See [local commands](RUN-LOCALLY.md) and the
+[command contract](SEED-COMMAND-CONTRACT.md) for flags and effects.
+
+To install for a real owner instead, run the verbs yourself inside the checkout:
+
+```sh
+rer install
+rer setup --owner-email you@example.com
+rer dev
+```
+
+Supply the designated mailbox from company records through a private answers file or `--owner-email`. Open the printed `RER_OPEN` link to sign in as the owner. Development
+and demo mail is silently suppressed. Stop `dev` with
+`rer dev --stop` or Ctrl-C, and stop `preview` with
+`rer preview --stop` before build or verification.
+
+In dev and demo, invite a person and choose **Sign in as <name>** in operator
+access or at `/signin`. The same one-click entry opens `/app` with their assigned
+role. Each local browser profile first opens `RER_OPEN` for the checkout key
+cookie. Mail is silently suppressed; there is no email-reading step.
+## Finding older approvals and reviews
+
+Sign in at `/agents`. Follow **Older approvals** and **Older reviews** independently. Each **Newest** link resets one queue. Keep cursors and decision links private. A cursor confers no access.
+
+## Deployment checks
+
+Before a deploy, run the tests for files you touched and `rer build`.
+`rer verify` runs the whole suite in CI. With locked dependencies installed,
+use the pinned CLI to generate Doorplate's offline plan:
+
+```sh
+rer deploy --dry-run --json
+```
+
+Version 0.2.262 builds locally and uses Base's `local-plan` for Doorplate's
+`deploy.json`. Expect `"dryRun": true`, `"deployed": false` and
+`"providerChecked": false`. The plan makes zero provider requests. Hosted
+readiness still requires an owner-authorized deployment and evidence of upload
+acceptance, hosted health and any required production mail delivery. Follow the
+public [set-up guide](https://github.com/runeditrun/agent-harness/blob/main/skills/set-up/SKILL.md).
+
+Use `rer describe` to inspect the checkout's actual
+capabilities. `rer check --profile first-party` validates the
+declared command contract; it does not run application journeys or contact a
+provider.
+## Local data and recovery
+
+Setup and development use explicit owner identity and real local migrations.
+Dev and preview use the same owner and canonical `.wrangler/state`. Local dev
+sign-in uses the checkout’s private key; keep `RER_OPEN` private. Private
+settings are kept in `.dev.vars` with mode 0600 and are not copied into build output.
+
+To back up and restore a local installation, stop dev and preview before
+exporting. Check that the export succeeded, keep the archive private and run
+the import in an empty destination. See the [local recovery steps](RUN-LOCALLY.md#back-up-and-restore-this-installation).
+
+```sh
+rer export --output exports/installation.rer
+# In the empty destination, restore the latest archive.
+rer import --input /private/path/installation.rer --yes
+```
+
+When restoring an earlier archive, supply the latest trusted archive from the same installation
+with `--journal /private/path/latest.rer`. Erasure and expiry advance the portability epoch.
+If the journal refuses the earlier snapshot, restore the newest clean archive. Never bypass the
+refusal by dropping the journal. Archive files can hold contact information and mode 0600 does
+not provide encryption. Protect backups and the latest journal in encrypted independent storage.
+Scheduling, off-host storage and disaster recovery remain duties of the installation operator.
+
+Keep a private source reference and configuration backup. Stop writes before taking a database snapshot. Preserve all applied migration names and bytes. Restore to an empty target, validate owner access and revocations, then compare facts, listings, requests, reviews and opt-outs. Keep requests unsent until the comparison succeeds, because an older archive may lack a newer opt-out.
+## Public routes
+
+`/stop/{token}` is the only public product route. A message to a customer carries the link. Opening it changes nothing, because mail programs open links by themselves. The button records the opt-out. The token identifies one request and shows no personal details. Keep request logs private, because they hold these addresses.
+
+Everything under `/app` needs a signed-in person with a role in this workspace. `/mcp` is the agent door.
+
+## Contacts and erasure
+
+The Worker runs once an hour and removes the name, email and phone of jobs that finished more than 365 days ago. Verify on a real installation that the schedule runs. The owner can erase one person at any time in **Requests**.
+
+Erasure removes the name, contact, what was done, proof notes, matched reviews and their words in stored page copies. One-way marks stay, made with a secret of this installation, so an erased person or someone who opted out is still recognised. Reviews that nobody matched to a job are public text and stay. Match a review to its job before erasing, or it is not found.
+
+An action that waits for approval keeps its arguments at the agent door until it is decided. Decide or reject waiting approvals about a person before you erase them.
+
+Opt-outs are never deleted. The database refuses it. After you restore an archive, record every opt-out that arrived after it was made, before anything is sent.
+
+## Undo an update
+
+Keep the previous Worker build and its assets. Pause agents, take an archive, then restore the previous build. Never rewind the database or remove a migration.

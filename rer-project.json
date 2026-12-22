@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "projectId": "just-every/run-doorplate",
+  "name": "Doorplate",
+  "sourceRepository": "https://github.com/just-every/run-doorplate",
+  "license": "MIT",
+  "deployment": {
+    "target": "cloudflare-workers",
+    "artifactFile": "rer-worker-artifact.json"
+  },
+  "operations": {
+    "setup": "pnpm install --frozen-lockfile && pnpm exec rer install",
+    "build": "pnpm run build",
+    "verify": "pnpm exec rer check --profile first-party && pnpm check:deployment-spec && pnpm run verify",
+    "artifact": "node scripts/delivery/base/cli.mjs artifact --config packaging.json",
+    "recovery": "Pause writes. Keep source and private settings, and protect archives in encrypted independent storage. Restore the newest archive on fresh resources. For an older archive use rer import with the latest trusted same-source archive as --journal. Check owner access, revocations, route and artifact digests, erased contacts and aggregate counts before resuming."
+  },
+  "setup": {
+    "path": "rer-setup.json",
+    "sha256": "0b5861dac079560d70aa574f5d5b41bfff11d1e11cdd44c02cc2c4ec01d468cf"
+  }
+}

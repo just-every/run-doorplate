@@ -1,0 +1,31 @@
+// The seam for a listing provider. Nothing is connected in this version and no
+// tool pretends otherwise. A connection reads and posts through this shape and
+// hands its reviews to the same records as pasted text and files.
+import type { Given } from './reviews.ts'
+import type { Says } from './listings.ts'
+
+export interface ListingConnection {
+  site: string
+  /** What the provider holds for the profile the owner chose. */
+  readListing(): Promise<{ url: string; says: Says; rating: number | null; review_count: number | null }>
+  /** Reviews with the provider's own ids, so none is recorded twice. */
+  readReviews(since: string | null): Promise<Given[]>
+  /** Post one approved reply, then read it back. The answer is the evidence. */
+  postReply(site_ref: string, text: string): Promise<{ text: string; posted_at: string }>
+}
+
+export async function readConnections() {
+  return { connections: [{
+    site: 'google', name: 'Google Business Profile', state: 'not_connected',
+    works_without: 'Everything. Paste what the profile shows, or import a saved reviews list with doorplate.review.import and format google_json.',
+    would_add: ['Read the verified profile and its reviews without pasting', 'Post an approved reply and read it back'],
+    owner_steps: [
+      'Have a Google account that owns or manages the verified Business Profile.',
+      'Create a Google Cloud project and note its project number.',
+      'Ask Google for access to the Business Profile APIs with its contact form for basic API access. Google asks for a business reason and a website. Approval is Google\'s decision and can take days or weeks.',
+      'After approval, enable the Business Profile APIs in that project and create an OAuth client.',
+      'Give the OAuth client and consent to a version of Doorplate that has the connection. This version has no place to enter them.',
+    ],
+    source: { url: 'https://developers.google.com/my-business/content/prereqs', read_at: '2026-12-22', basis: 'Search summaries of the page, not the page itself. Read it before you start.' },
+  }], others: 'No connection to Yelp, Nextdoor, G2, Capterra or a trade directory is planned in this version. Use pasted text and files.' }
+}
