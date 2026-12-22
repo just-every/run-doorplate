@@ -195,7 +195,7 @@ No field outcomes are claimed. Every example uses invented companies.
 
 ## Status
 
-Judged from the code and tests at commit `94b4d93dc0d4da511785e182fccc4870815211fc` (2026-12-22).
+Judged from the code and tests at commit `a34b6d8ed4ab7a3342bba2c47ea651b503830935` (2026-12-22).
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |

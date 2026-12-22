@@ -13,7 +13,7 @@ The primary journey: The company's agent records the confirmed facts, reads each
 | Later | 0 | 0 | 2 | 2 |
 | Full target | 10 | 0 | 3 | 13 |
 
-Judged from the code and tests at commit `94b4d93dc0d4da511785e182fccc4870815211fc` (2026-12-22). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
+Judged from the code and tests at commit `a34b6d8ed4ab7a3342bba2c47ea651b503830935` (2026-12-22). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
 
 ## Core
 
