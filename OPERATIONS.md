@@ -94,3 +94,7 @@ Opt-outs are never deleted. The database refuses it. After you restore an archiv
 ## Undo an update
 
 Keep the previous Worker build and its assets. Pause agents, take an archive, then restore the previous build. Never rewind the database or remove a migration.
+
+After going back to 0.1.0, the owner does not answer requests made on 0.1.1 or later until the update is done again. On 0.1.0, a yes after the agent's key has ended closes the request for good and nothing runs. Requests left unanswered are good again after updating.
+
+After going back from 0.1.2 to 0.1.1, the saved time zone stays but is not used: a follow-up and `today` name the UTC day again, so read a follow-up before it is sent. 0.1.1 does not know `time_zone`, so answer or reject waiting requests that save one before you go back.
