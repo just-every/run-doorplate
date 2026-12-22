@@ -71,8 +71,9 @@ Core · published · **done**
 
 **Acceptance.**
 
-1. Prepare a request for Yelp. It is refused with the note, its date and source, and no request exists.
+1. Prepare a request for Yelp. It is refused with the note, its date and source, and no request exists. A starter note says that nobody read the page.
 2. Add a personal line that offers a discount or asks only satisfied customers. It is refused with the reason.
+3. Save a review link that is not an address of the site. The answer says so and why it matters.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/play-month.mjs`
 **Gap.** None.
@@ -86,7 +87,7 @@ Core · published · **done**
 **Acceptance.**
 
 1. Prepare the first request twice. The second call returns the first request. A follow-up before the first is proven sent, or a third request, is refused.
-2. Record the same customer and day under another reference. It is refused unless it is stated to be another job.
+2. Record the same customer and day under another reference. It is refused unless it is stated to be another job. The same holds for a correction.
 3. Leave a job unasked. It appears in the list of jobs that were not asked, with its reason or without one.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/play-month.mjs`
@@ -96,12 +97,14 @@ Core · published · **done**
 
 Core · published · **done**
 
-**Requirement.** A customer can stop messages from the link in the message or by telling anyone at the company. No tool, setting or new record undoes it. Erasing a person removes their contact details and leaves a one-way mark, so they are never asked again.
+**Requirement.** A customer can stop messages from the link in the message or by telling anyone at the company. No tool, setting or new record undoes it. It holds for every address and number that jobs connect with the person. Erasing a person removes their contact details, their reviews, their part of saved copies and calls about them that wait for approval. It leaves a one-way mark, so they are never asked again.
 
 **Acceptance.**
 
 1. Open the link and confirm. No request can be prepared or read as ready to send for that person on any job. A send recorded later is kept and marked as sent after the opt-out.
 2. Erase the person and record a new job with the same address. Asking is still refused.
+3. Erase a person who wrote a review. Reading the page again brings neither the name nor the words back. Reviews on no job that may be theirs are named, not erased.
+4. A customer without email or phone says stop. Their job is not asked.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/open.mjs`
 **Gap.** None.
@@ -118,6 +121,7 @@ Core · published · **done**
 
 1. Paste a page with two reviews, then import a file that holds the same two and a third. Three reviews exist.
 2. A review whose words are not in the pasted copy is refused.
+3. Import an older file after a reviewer changed the review. The newer words stay.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/play-month.mjs`
 **Gap.** None.
@@ -126,12 +130,12 @@ Core · published · **done**
 
 Core · published · **done**
 
-**Requirement.** Draft a reply. A signed-in person approves the exact text. A reply is live only with the address, the time and a copy of the page that contains it. A changed draft needs approval again.
+**Requirement.** Draft a reply. A signed-in person approves the exact text. A reply is live only with the address, the time and a copy of the page that shows it with its review. A changed draft needs approval again.
 
 **Acceptance.**
 
 1. Draft and approve a reply, then record it live. The review shows the answer, its address and how long it took.
-2. Record a reply that is not in the copy. It is refused.
+2. Record a reply that is not in the copy, or a copy that shows it only under another review. Both are refused.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/open.mjs`
 **Gap.** None.
@@ -140,14 +144,15 @@ Core · published · **done**
 
 Core · published · **done**
 
-**Requirement.** Show rating, number of reviews, answer time and enquiries by site and by month, with the source of each. A number nobody recorded is null with a reason. Change is shown only between two known values.
+**Requirement.** Show rating, number of reviews, answer time and enquiries by site and by month, with the source of each. A number nobody recorded is null with a reason. Change is shown only between two known values, and for enquiries only when the month is over.
 
 **Acceptance.**
 
 1. Record readings in two months. The change in rating and number is shown. A month without a reading shows unknown.
 2. Record enquiries for one site. Other sites stay unknown.
+3. Before anyone recorded a review of a site, its reviews and answers are unknown, not zero.
 
-**Evidence.** `tests/play-month.mjs`
+**Evidence.** `tests/doorplate.test.mjs`, `tests/play-month.mjs`
 **Gap.** None.
 
 ### Agent surface

@@ -26,6 +26,6 @@ export async function readConnections() {
       'After approval, enable the Business Profile APIs in that project and create an OAuth client.',
       'Give the OAuth client and consent to a version of Doorplate that has the connection. This version has no place to enter them.',
     ],
-    source: { url: 'https://developers.google.com/my-business/content/prereqs', read_at: '2026-12-22', basis: 'Search summaries of the page, not the page itself. Read it before you start.' },
+    source: { url: 'https://developers.google.com/my-business/content/prereqs', read_at: null, gathered_on: '2026-12-22', basis: 'Search summaries. Nobody read the page itself. Read it before you start.' },
   }], others: 'No connection to Yelp, Nextdoor, G2, Capterra or a trade directory is planned in this version. Use pasted text and files.' }
 }

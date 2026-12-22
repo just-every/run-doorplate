@@ -1,5 +1,5 @@
 import { type Context, type Input, Invalid, daysBetween, instant, squash, text, webAddress } from './model.ts'
-import { type Asking, siteName, siteOf, sites, starterBasis, starterRead } from './sites.ts'
+import { type Asking, siteName, siteOf, sites, starterBasis, starterGathered } from './sites.ts'
 import { write } from './write.ts'
 
 /** What Doorplate never does. These are rules with a reason, not settings. */
@@ -25,6 +25,8 @@ export interface SiteNote {
   source_url: string | null
   read_at: string | null
   basis: 'saved' | 'starter' | 'none'
+  /** The day a starter note was put together. Nobody read the page for it, so its read_at is null. */
+  gathered_on?: string
   advice?: string
 }
 
@@ -40,7 +42,7 @@ export async function siteNote(ctx: Context, site: string, name?: string | null)
   if (saved) return { ...base, ...saved, basis: 'saved',
     ...(daysBetween(saved.read_at, ctx.now) > oldAfter ? { advice: 'This note is more than six months old. Read the page again and save a new note.' } : {}) }
   if (starter) return { ...base, asking: starter.asking, note: starter.note, quote: null, source_url: starter.source,
-    read_at: starterRead, basis: 'starter', advice: starterBasis }
+    read_at: null, basis: 'starter', gathered_on: starterGathered, advice: starterBasis }
   return { ...base, asking: 'unknown', note: 'Nobody has recorded what this site says about asking for reviews.', quote: null,
     source_url: null, read_at: null, basis: 'none', advice: 'Read the site\'s own rules and save a note with doorplate.rules.save before you prepare a request for it.' }
 }
@@ -69,12 +71,12 @@ export async function saveRule(ctx: Context, input: Input) {
 }
 
 /** The same line for everyone. The words a request may not carry, with the rule each breaks. */
-const reward = /\b(discounts?|vouchers?|coupons?|gift ?cards?|gifts?|rewards?|prizes?|raffles?|prize draws?|cash|refunds?|credits?|freebies?|entered into)\b|\d ?% ?off|[$£€] ?\d|\b(a|get|for|your|one) free\b|\bfree of charge\b/i
+const reward = /\b(discounts?|vouchers?|coupons?|gift ?cards?|gifts?|rewards?|prizes?|raffles?|prize draws?|complimentary|cash|refunds?|credits?|freebies?|entered into)\b|\d ?% ?off|[$£€] ?\d|\b(a|get|for|your|one) free\b|\bfree of charge\b|\bon the house\b|\b(in|into|enter\w*|win\w*)\b[^.!?]{0,20}\bdraws?\b|\boffer\w*\b[^.!?]{0,20}\bfree\b/i
 const barred: Array<[RegExp, string]> = [
   [reward, 'It offers something. Nothing may be offered for a review (no_reward).'],
-  [/\b(5|five|4|four)[- ]?stars?\b|[★⭐]|\b(good|great|positive|nice|glowing|excellent|favou?rable|top)\b[\w ]{0,20}\b(reviews?|ratings?|feedback)\b/i,
+  [/\b(5|five|4|four)[- ]?stars?\b|[★⭐]|\b(good|great|positive|nice|glowing|excellent|favou?rable|top)\b[\w ]{0,20}\b(reviews?|ratings?|feedback)\b|\b(kind|nice|good|lovely|positive) words?\b|\b(tell|let) (people|others|everyone|your friends|the world)\b/i,
     'It asks for a good review. Ask only for an honest one (ask_everyone).'],
-  [/\bif (you|you're|you are|you were|we|anything|something)\b[^.!?]{0,60}\b(happy|pleased|satisfied|glad|enjoyed|liked|loved|unhappy|dissatisfied|disappointed|problem|wrong)\b|\b(unhappy|dissatisfied|disappointed|not happy|complaint)\b|\b(before|instead of|rather than)\b[^.!?]{0,30}\b(review|posting|leaving)/i,
+  [/\bif (you|you're|you are|you were|we|anything|something)\b[^.!?]{0,60}\b(happy|pleased|satisfied|glad|enjoyed|liked|loved|unhappy|dissatisfied|disappointed|problem|wrong|not (right|good|perfect)|n't (right|good|perfect))\b|\bonly\b[^.!?]{0,30}\bif\b|\bif (we|it|all|everything)\b[^.!?]{0,20}\b(well|good|great|right|perfect)\b|\b(contact|call|ring|tell|email|text|talk to|speak to|come to) (us|me) first\b|\b(unhappy|dissatisfied|disappointed|not happy|complaint)\b|\b(before|instead of|rather than)\b[^.!?]{0,30}\b(review|posting|leaving)/i,
     'It treats happy and unhappy customers differently. Everyone gets the same request (ask_everyone).'],
   [/\b(mention|please say|write that|be sure to|make sure to|for example,? (say|write))\b/i,
     'It suggests what to write. The words must be the customer\'s own (no_ghostwriting).'],
@@ -89,8 +91,8 @@ export function checkPersonalLine(line: string) {
 
 /** A reply may tell of a refund. It may not tie one to what the reviewer writes. */
 export function checkReply(reply: string) {
-  const tied = /\b(in return|in exchange|if you|once you|when you|and we('ll| will))\b[^.!?]*\b(chang\w*|updat\w*|remov\w*|delet\w*|review|rating|stars?)\b/i
-  const asks = /\b(chang|updat|edit|amend|rais|increas|improv|remov|delet)\w*\b[^.!?]{0,40}\b(reviews?|ratings?|stars?|feedback)\b|\btak(e|ing)\b[^.!?]{0,30}\bdown\b/i
+  const tied = /\b(in return|in exchange|if you|once you|when you|and we('ll| will))\b[^.!?]*\b(chang\w*|updat\w*|remov\w*|delet\w*|reconsider\w*|revis\w*|review|rating|stars?)\b/i
+  const asks = /\b(chang|updat|edit|amend|rais|increas|improv|remov|delet|reconsider|revis)\w*\b[^.!?]{0,40}\b(reviews?|ratings?|stars?|feedback)\b|\btak(e|ing)\b[^.!?]{0,30}\bdown\b/i
   if (reward.test(reply) && (tied.test(reply) || asks.test(reply))) {
     throw new Invalid('This reply offers something in return for a review or a change to one (no_reward).', 'rule_refused',
       'Answer what the reviewer wrote. Settle any refund privately, whatever they decide to write.')

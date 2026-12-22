@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { expireContacts } from '../src/doorplate/people.ts'
-import { autonomousPolicy } from './agent-signing.mjs'
+import { autonomousPolicy, heldPolicy } from './agent-signing.mjs'
 import { code, done, installation } from './agent-installation.mjs'
 
 const url = 'https://maps.google.example/ashby', day = days => new Date(Date.now() - days * 86_400_000).toISOString()
@@ -42,10 +42,19 @@ test('one honest request, one follow-up, and an opt-out that nothing undoes', as
   await write('job.record', job('A', 'mara@example.invalid'))
   assert.equal(await refused('job.record', job('A2', 'MARA@example.invalid')), 'already_done')
   for (const site of ['yelp', 'Unread Directory']) assert.equal(await refused('request.prepare', { ref: 'A', site }), 'rule_refused')
-  for (const personal_line of ['Get 10% off next time.', 'If you were happy, please write.', 'Five stars would be lovely.']) {
+  for (const personal_line of ['Get 10% off next time.', 'If you were happy, please write.', 'Five stars would be lovely.', 'A kind word would help us.', 'Only write if we did well.', 'Contact us first if anything was not right.', 'Every reviewer goes into our draw.']) {
     assert.equal(await refused('request.prepare', { ref: 'A', personal_line }), 'rule_refused', personal_line)
   }
   assert.equal(sql.prepare('SELECT count(*) AS n FROM doorplate_requests').get().n, 0)
+  // A correction changes what it names and nothing else, and cannot make a second record of one job.
+  await write('job.record', { ref: 'A', finished_on: day(7).slice(0, 10) })
+  assert.deepEqual({ ...sql.prepare("SELECT name, email FROM doorplate_jobs WHERE ref='A'").get() }, { name: 'Mara', email: 'mara@example.invalid' })
+  await write('job.record', { ...job('A3', 'mara@example.invalid'), finished_on: day(3).slice(0, 10) })
+  assert.equal(await refused('job.record', { ref: 'A3', finished_on: day(7).slice(0, 10) }), 'already_done')
+  // A page of the company's own in between can send unhappy customers elsewhere, so the agent is told.
+  const own = { site: 'google', url, review_url: 'https://ashby.example/how-did-we-do', evidence: 'Found by name.', seen_at: day(9) }
+  assert.match((await write('listing.save', own)).review_url_advice, /ask_everyone/)
+  assert.equal((await write('listing.save', { ...own, review_url: url + '/review' })).review_url_advice, undefined)
   const { request_id } = await write('request.prepare', { ref: 'A' })
   assert.equal((await write('request.prepare', { ref: 'A' })).request_id, request_id)
   assert.equal(await refused('request.prepare', { ref: 'A', follow_up: true }), 'evidence_missing')
@@ -67,20 +76,42 @@ test('one honest request, one follow-up, and an opt-out that nothing undoes', as
   assert.equal((await read('request.read', { request_id: second.request_id })).may_send, false)
   await write('job.record', job('B', 'mara@example.invalid', { another_job: true }))
   assert.equal(await refused('request.prepare', { ref: 'B' }), 'opted_out')
+  // It follows the person to a number learned later, and stays when the job is corrected to another address.
+  await write('job.record', { ...job('C', 'mara@example.invalid'), finished_on: day(2).slice(0, 10), phone: '07700 900321' })
+  await write('job.record', { ...job('D', undefined), finished_on: day(1).slice(0, 10), phone: '07700 900321' })
+  await write('job.record', { ref: 'B', finished_on: day(8).slice(0, 10), email: 'mara.l@example.invalid' })
+  for (const ref of ['B', 'D']) assert.equal(await refused('request.prepare', { ref }), 'opted_out', ref)
+  // Someone without an email or phone can say stop too. A request that went out after that is marked, however late the opt-out is recorded.
+  const { job_id } = await write('job.record', { ref: 'E', finished_on: day(4).slice(0, 10), name: 'Walk-in' })
+  const third = await write('request.prepare', { ref: 'E' })
+  await write('request.record', { request_id: third.request_id, outcome: 'handed_over', at: new Date().toISOString(), by: 'Ines', evidence: 'Printed.' })
+  assert.deepEqual((await write('optout.record', { job_id, said_at: day(1), evidence: 'At the counter.' })).sent_after_optout, [third.request_id])
   assert.throws(() => sql.exec('DELETE FROM doorplate_optouts'), /final/)
 })
 
 test('erasing a person leaves nothing that names them, and they are still never asked', async t => {
-  const { write, refused, sql, listing_id, env } = await company(t)
+  const { write, refused, sql, listing_id, env, adopt, tool } = await company(t)
   const job = ref => ({ ref, finished_on: day(3).slice(0, 10), name: 'Jonquil Pereira', email: 'jonquil@example.invalid', phone: '07700 900123', what: 'Swept at 9 Larch Row' })
   await write('job.record', job('A'))
   const { request_id } = await write('request.prepare', { ref: 'A', personal_line: 'We swept the flue at Larch Row.' })
   await write('request.record', { request_id, outcome: 'sent', at: new Date().toISOString(), by: 'Mail', evidence: 'To jonquil@example.invalid' })
   const words = 'Late, and soot on the rug at Larch Row.'
-  const { new: [{ review_id }] } = await write('review.record', { listing_id, read_at: day(1), read_by: 'Agent', copy: `Jonquil Pereira: ${words}`, reviews: [{ reviewer: 'Jonquil Pereira', rating: 2, text: words }] })
+  const { new: [{ review_id }] } = await write('review.record', { listing_id, read_at: day(1), read_by: 'Agent', copy: `JONQUIL\nPEREIRA: ${words.replace('soot', 'soot\n')} Mara L.: Quick and clean.`, reviews: [{ reviewer: 'Jonquil Pereira', rating: 2, text: words }, { reviewer: 'Mara L.', text: 'Quick and clean.' }] })
   await write('review.match', { review_id, ref: 'A' })
   await write('reply.draft', { review_id, text: 'Sorry, Jonquil.' })
-  await write('person.erase', { email: 'jonquil@example.invalid' })
+  // The same person wrote on another page, on no job, and a call about them still waits for approval.
+  const directory = (await write('listing.save', { site: 'Sweep Directory', url: 'https://sweeps.example/ashby', evidence: 'Found by name.', seen_at: day(2) })).listing.id
+  const elsewhere = await write('review.record', { listing_id: directory, read_at: day(1), read_by: 'Agent', copy: 'Jonquil P. Soot at Larch Row, never again.', reviews: [{ reviewer: 'Jonquil P.', text: 'Soot at Larch Row, never again.' }] })
+  await adopt(heldPolicy())
+  assert.equal(code(await tool('job.record', { ...job('H'), finished_on: day(2).slice(0, 10), idempotency_key: 'held' })), 'approval_required')
+  await adopt(autonomousPolicy())
+  const answer = await write('person.erase', { email: 'jonquil@example.invalid' })
+  assert.deepEqual([answer.erased_reviews, answer.held_calls_closed, answer.perhaps_theirs], [1, 1, [elsewhere.new[0].review_id]])
+  await write('person.erase', { review_id: elsewhere.new[0].review_id })
+  // The page still shows the review. Reading it again brings nothing back, and other people stay.
+  const again = await write('review.record', { listing_id, read_at: day(0), read_by: 'Agent', copy: `Jonquil Pereira: ${words}`, reviews: [{ reviewer: 'Jonquil Pereira', rating: 2, text: words }] })
+  assert.deepEqual([again.new.length, again.already_on_record], [0, 1])
+  assert.equal(sql.prepare("SELECT count(*) AS n FROM doorplate_readings WHERE copy LIKE '%Mara L.: Quick and clean.%'").get().n, 1)
   for (const { name } of sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'doorplate_%'").all()) {
     assert.doesNotMatch(JSON.stringify(sql.prepare(`SELECT * FROM ${name}`).all()), /jonquil|pereira|larch|900123/i, name)
   }
@@ -115,10 +146,35 @@ test('a review is kept once, and an answer is live only with its approved words 
   assert.equal((await approve({ origin: 'https://elsewhere.example' })).status, 403)
   assert.equal((await approve({ origin: 'https://doorplate.test' })).status, 303)
   assert.equal(await refused('reply.record_live', { ...live, copy: 'Jon P. Nobody came.' }), 'evidence_missing')
+  assert.equal(await refused('reply.record_live', { ...live, copy: 'Tess W. Good job. Owner: We are sorry. We come tomorrow.' }), 'evidence_missing', 'the same words under another review')
   await write('reply.record_live', live)
   assert.equal((await read('review.read', { review_id })).review.state, 'answered')
   // A later edit opens the review again and keeps what it said before.
   await write('review.record', { ...page, read_at: day(0), copy: 'Jon P. They came the next day.', reviews: [{ reviewer: 'Jon P.', rating: 4, text: 'They came the next day.', edit_of: review_id }] })
   const { review, earlier_versions } = await read('review.read', { review_id })
   assert.deepEqual([review.state, review.version, earlier_versions[0].text], ['new', 2, 'Nobody came.'])
+  // An older file does not take the edit back. An answer posted in other words than the draft settles the review as it stands.
+  const older = await write('review.import', { listing_id, format: 'csv', source: 'Export', exported_at: day(1), data: 'reviewer,rating,text\nJon P.,1,Nobody came.\n' })
+  assert.deepEqual([older.new.length, older.changed.length, older.older_than_the_record], [0, 0, [review_id]])
+  await write('reply.draft', { review_id, text: 'Thank you for telling us, Jon.' })
+  const posted = await write('reply.record_live', { ...live, read_at: new Date().toISOString(), text: 'Thanks, Jon.', copy: 'Jon P. They came the next day. Owner: Thanks, Jon.' })
+  assert.equal(posted.as_approved, false)
+  assert.equal((await read('review.read', { review_id })).review.state, 'answered')
+})
+
+test('a number nobody recorded is unknown with its reason, and a month that is not over is not compared', async t => {
+  const { write, read, listing_id } = await company(t)
+  const now = new Date().toISOString().slice(0, 7), last = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5) - 2, 1)).toISOString().slice(0, 7)
+  const months = async () => (await read('number.read', { months: 2, site: 'google' })).sites[0].months
+  for (const month of await months()) {
+    assert.deepEqual([month.rating, month.reviews_recorded, month.not_answered, month.answer_days, month.enquiries], [null, null, null, null, null])
+    assert.match(month.unknown.join(), /reviews_recorded.*enquiries/)
+  }
+  const posted = `${last}-10`
+  await write('review.record', { listing_id, read_at: `${last}-20T09:00:00Z`, read_by: 'Agent', copy: 'Kit Fine. Thanks Kit', reviews: [{ reviewer: 'Kit', rating: 3, text: 'Fine.', posted_at: posted, owner_reply: 'Thanks Kit', owner_reply_at: `${last}-05` }] })
+  await write('enquiry.record', { site: 'google', month: last, number: 40, source: 'Call log' })
+  await write('enquiry.record', { site: 'google', month: now, number: 3, source: 'Call log so far' })
+  const [before, current] = await months()
+  assert.deepEqual([before.reviews_recorded, before.answered, before.answer_days, before.enquiries], [1, 1, null, 40])
+  assert.deepEqual([current.reviews_recorded, current.enquiries, current.enquiries_change], [null, 3, null])
 })

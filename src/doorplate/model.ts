@@ -76,9 +76,49 @@ export const occursIn = (copy: string, value: string) => {
   return wanted !== '' && ` ${squash(copy)} `.includes(` ${wanted} `)
 }
 
+const cutOff = /(\s*(…|\.\.\.)\s*(more|read more|see more|continue reading)?|\s+(read|see) more)\s*$/i
+/** Pages cut long texts off with an ellipsis or "read more". */
+export const uncut = (value: string) => squash(value.replace(cutOff, ''))
+export const wordCount = (value: string) => squash(value).split(' ').filter(Boolean).length
+
+/** The same text, whatever its line breaks, also when a page shows only its beginning. */
+export function sameWords(one: string, other: string) {
+  const [a, b] = [uncut(one), uncut(other)]
+  const opens = (short: string, shown: string, long: string) => cutOff.test(shown) && wordCount(short) >= 5 && long.startsWith(short)
+  return a === b || opens(a, one, b) || opens(b, other, a)
+}
+
+export const erased = '[erased]'
+/** A piece of a text that SQLite finds in a copy of any case. Empty finds every copy. */
+export const probe = (value: string, words = Infinity) =>
+  (squash(value).split(' ').slice(0, words).join(' ').match(/[a-z0-9]+/g) ?? []).sort((a, b) => b.length - a.length)[0] ?? ''
+/** Take words out of a copy, however it breaks its lines. A long text counts from its first five words, because a page may cut it off. */
+export function strike(copy: string, words: string[]) {
+  const wanted = words.map(value => squash(value).split(' ')).filter(([first]) => first)
+  if (!wanted.length) return copy
+  const found = [...copy.matchAll(/[\p{L}\p{N}\p{M}]+/gu)].map(({ 0: word, index }) => ({ word: squash(word), from: index, to: index + word.length }))
+  const spans: Array<[number, number]> = []
+  found.forEach((_, at) => {
+    const longest = Math.max(...wanted.map(value => {
+      let same = 0
+      while (same < value.length && found[at + same]?.word === value[same]) same++
+      return same >= Math.min(value.length, 5) ? same : 0
+    }))
+    if (!longest) return
+    const span: [number, number] = [found[at]!.from, found[at + longest - 1]!.to], last = spans.at(-1)
+    if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1])
+    else spans.push(span)
+  })
+  return spans.reduceRight((text, [from, to]) => text.slice(0, from) + erased + text.slice(to), copy)
+}
+
 export async function sha256(value: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
   return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('')
 }
+
+/** One-way mark of reviewer and opening words, so a review is recognised without keeping it. */
+export const fingerprint = (listing: string, item: { reviewer: string | null; text: string | null }) =>
+  sha256(`${listing}:${squash(item.reviewer ?? '')}:${uncut(item.text ?? '').slice(0, 40)}`)
 
 export const id = (kind: string) => `${kind}-${crypto.randomUUID()}`

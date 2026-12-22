@@ -19,18 +19,19 @@ Call `doorplate.workspace.read`. It returns what to do next, with the tool for e
 
 ## Requests
 
-1. Record every finished job with `doorplate.job.record`. Leave nobody out because they may be unhappy.
-2. Prepare the request with `doorplate.request.prepare`. If the site forbids asking, or there is no note about it, the call is refused. Read the site's own page and save a note with `doorplate.rules.save`.
-3. Right before sending, call `doorplate.request.read`. Send only if `may_send` is true. Send the words unchanged with whatever sends the company's mail, or hand them to the owner. Doorplate sends nothing.
-4. Record the outcome with `doorplate.request.record` and its proof, such as the message id.
+1. Record every finished job with `doorplate.job.record`. Leave nobody out because they may be unhappy. To correct a job, give its `ref`, `finished_on` and what changes. The rest stays.
+2. Prepare the request with `doorplate.request.prepare`. If the site forbids asking, or there is no note about it, the call is refused. Read the site's own page and save a note with `doorplate.rules.save`. If the answer holds `review_url_advice`, open the link and check that it leads straight to the site. If it holds `site_rule_advice`, nobody has read the site's page yet.
+3. Right before sending, call `doorplate.request.read`. Send only if `may_send` is true. Send the words unchanged with whatever sends the company's mail, or have the owner give them to the customer. Doorplate sends nothing.
+4. Record the outcome with `doorplate.request.record` and its proof, such as the message id. Until it has left or the customer has it, record nothing.
 5. After five days `doorplate.request.list` shows which jobs may get a follow-up. Look for new reviews first and match them to jobs with `doorplate.review.match`.
-6. When someone wants no more messages, call `doorplate.optout.record` at once. It is final.
+6. When someone wants no more messages, call `doorplate.optout.record` at once, with the time they said it. Use `job_id` for a customer without email or phone. It is final.
+7. When someone wants to be erased, call `doorplate.person.erase` if you act for the owner. Read `perhaps_theirs` in the answer and ask the owner whose those reviews are.
 
 ## Reviews and answers
 
 1. Record reviews with `doorplate.review.record`, or a file with `doorplate.review.import`. The same review is stored once.
 2. Draft an answer with `doorplate.reply.draft` and give the owner the `approve_at` address. Only a signed-in person can approve.
-3. Post the approved words, or have the owner post them. Then call `doorplate.reply.record_live` with a copy of the page that shows them.
+3. Post the approved words, or have the owner post them. Then call `doorplate.reply.record_live` with a copy of the page that shows the review and its answer. If other words were posted, give them in `text`.
 4. If no answer is needed, call `doorplate.review.close` with the reason.
 
 ## Numbers

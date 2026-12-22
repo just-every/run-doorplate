@@ -30,6 +30,11 @@ export function problem(brand: string, message: string, next?: string) {
 <div class="card stack"><h1>Not saved</h1><p>${e(message)}</p>${next ? `<p class="soft">${e(next)}</p>` : ''}<p><a href="/app" onclick="if(history.length>1){history.back();return false}">Go back and change it</a></p></div></main></body></html>`
 }
 
+/** What an action did, when the page it came from would not show it. */
+export function outcome(brand: string, title: string, body: string) {
+  return problem(brand, '').replace('<title>Not saved', `<title>${e(title)}`).replace(/<div class="card stack">[\s\S]*<\/div>/, () => `<div class="card stack"><h1>${e(title)}</h1>${body}</div>`)
+}
+
 const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** 4 Mar 2026, with the time in UTC when it is known. */
 export function when(value: string | null | undefined, time = false) {

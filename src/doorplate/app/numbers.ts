@@ -7,7 +7,7 @@ const cell = (value: number | null, change: number | null = null, unit = '') => 
 export function numbersPage(view: View, numbers: Awaited<ReturnType<typeof readNumbers>>) {
   const rows: Array<[string, (month: MonthNumbers) => string]> = [
     ['Rating', month => cell(month.rating, month.rating_change)], ['Reviews on the site', month => cell(month.review_count, month.review_count_change)],
-    ['Posted that month, on record', month => cell(month.reviews_recorded || null)], ['Answered', month => month.reviews_recorded ? `<td class="num">${month.answered} of ${month.reviews_recorded}</td>` : cell(null)],
+    ['Posted that month, on record', month => cell(month.reviews_recorded)], ['Of these, answered', month => month.reviews_recorded === 0 ? '<td class="num">none to answer</td>' : month.reviews_recorded ? `<td class="num">${month.answered} of ${month.reviews_recorded}</td>` : cell(null)],
     ['Days to an answer', month => cell(month.answer_days)], ['Enquiries', month => cell(month.enquiries, month.enquiries_change)],
   ]
   return page(view, 'Numbers', 'Numbers', 'How each site moves from month to month. Unknown means that nobody recorded it. It never means zero.', `<div class="stack">

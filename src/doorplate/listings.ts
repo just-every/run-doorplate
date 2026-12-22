@@ -1,6 +1,6 @@
 import { type Context, type Input, Invalid, id, instant, occursIn, squash, text, webAddress } from './model.ts'
 import { type Field, type Hours, type Value, checkHours, fields } from './facts.ts'
-import { siteOf } from './sites.ts'
+import { onSite, siteOf } from './sites.ts'
 import { write } from './write.ts'
 
 export interface Listing {
@@ -42,6 +42,10 @@ export async function requireListing(ctx: Pick<Context, 'db'>, value: unknown, f
   return listing
 }
 
+/** Doorplate cannot see what a page does. It can say that the link does not lead to the site. */
+export const linkAdvice = (listing: Listing, address = listing.review_url) => !address || onSite(listing, address) ? undefined :
+  `${new URL(address).hostname} is not an address of ${listing.site_name}. Every customer must reach the same page of ${listing.site_name} straight away. A page in between that asks how it went, or sends some people elsewhere, breaks ask_everyone. Open the link. Unless it leads straight to ${listing.site_name}, save the site's own address as review_url.`
+
 export async function saveListing(ctx: Context, input: Input) {
   const missing = input.not_found === true
   if (missing === (input.url !== undefined)) {
@@ -72,7 +76,8 @@ export async function saveListing(ctx: Context, input: Input) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`).bind(...values, listingId, site, name))
   if (!changed) throw new Invalid('Someone else saved this listing at the same moment.', 'conflict')
   const twins = here.filter(row => row.id !== listingId && row.state === 'found').map(row => row.url!)
-  return { listing: await requireListing(ctx, listingId, false),
+  const listing = await requireListing(ctx, listingId, false), review_url_advice = linkAdvice(listing)
+  return { listing, ...(review_url_advice ? { review_url_advice } : {}),
     ...(url && twins.length ? { possible_duplicates: twins, advice: `${name} has more than one listing for this company. Buyers and reviews split between them. Ask the site to merge or remove the extra one.` } : {}) }
 }
 

@@ -3,6 +3,7 @@ import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import { workspaceRole } from '../access.ts'
 import { commands, type CommandName } from '../commands.ts'
 import { type Command, type Context, type Input, Invalid } from '../model.ts'
+import { reach } from '../people.ts'
 import { codes, nextStep } from './answers.ts'
 import { catalogue, type Role } from './catalogue.ts'
 import { schemas } from './schemas.ts'
@@ -27,8 +28,9 @@ function summary(name: CommandName, input: Input) {
   return { ...(target ? { target: { id: target } } : {}), items: [catalogue[name].title,
     ...(name === 'fact.save' ? [...say('name', 'Name'), ...say('phone', 'Phone'), ...say('website', 'Website'), ...say('address', 'Address'), ...say('hours', 'Hours'), ...say('confirmed_by', 'Confirmed by')] : []),
     ...say('site', 'Site'), ...say('url', 'Address'), ...say('field', 'Field'), ...say('entered', 'Entered'), ...say('outcome', 'Outcome'), ...say('reason', 'Reason'), ...say('month', 'Month'), ...say('number', 'Number'),
+    ...say('personal_line', 'Line about the work'), ...say('asking', 'Asking for reviews'), ...say('quote', 'Quote'), ...say('source_url', 'Source'), ...say('review_url', 'Review link'),
     ...(name === 'reply.draft' ? say('text', 'Text') : []),
-    ...(name === 'person.erase' ? ['Removes this person\'s contact and matched reviews. Cannot be undone.'] : []),
+    ...(name === 'person.erase' ? ['Removes this person\'s name, contact, reviews and their part of saved copies. Cannot be undone.'] : []),
     ...(name === 'optout.record' ? ['This person is never asked again. Cannot be undone.'] : [])] }
 }
 
@@ -53,7 +55,12 @@ export function agentRegistry(readPerson: (id: string) => Promise<Person | null>
       name, title, description, inputSchema, outputSchema: { type: 'object' }, readOnly: reads === true, untrusted: true, clauses: ['DOORPLATE-AGENT-001', ...clauses.filter(clause => clause !== 'DOORPLATE-AGENT-001')],
       scope: `${seed}:${area}:${reads ? 'read' : role === 'owner' ? 'manage' : 'write'}`, classes: classes.map(item => item.class),
       async classify(input, ctx) { await guard(input, ctx); return structuredClone(classes) },
-      ...(reads ? {} : { async summary(input: Input, ctx: ToolContext) { await guard(input, ctx); return summary(key, input) } }),
+      ...(reads ? {} : { async summary(input: Input, ctx: ToolContext) {
+        await guard(input, ctx)
+        const shown = summary(key, input)
+        if (key === 'person.erase' || key === 'optout.record') shown.items.push(await reach({ db: ctx.db, origin: ctx.origin, actor: ctx.actor.label, now: new Date(ctx.now()).toISOString() }, input).catch(refuse))
+        return shown
+      } }),
       async run(input, ctx) {
         await guard(input, ctx)
         const context: Context = { ...(reads ? {} : { agentWrite: agentWriter(ctx) }), db: ctx.db, origin: ctx.origin, actor: ctx.actor.label, now: new Date(ctx.now()).toISOString() }

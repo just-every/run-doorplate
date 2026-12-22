@@ -2,7 +2,7 @@ import { type Fact, type Field, type Hours, fields, labels, weekdays } from '../
 import { day, show } from '../compare.ts'
 import { area, check, e, form, input, type View, page, pill, unknown, when } from './shell.ts'
 
-const proof = (fact: Fact) => fact.confirmed_by ? `Confirmed by ${e(fact.confirmed_by)} on ${when(fact.confirmed_at)}. Source: ${e(fact.source)}` : `Source: ${e(fact.source)}, recorded ${when(fact.recorded_at)}`
+const proof = (fact: Fact) => fact.confirmed_by ? `Confirmed by ${e(fact.confirmed_by)} on ${when(fact.confirmed_at)}${fact.recorded_by === fact.confirmed_by ? '' : `, according to ${e(fact.recorded_by)}`}. Source: ${e(fact.source)}` : `Source: ${e(fact.source)}, recorded ${when(fact.recorded_at)}`
 
 export const hoursInputs = (hours?: Hours | null) => `<fieldset><legend>Hours</legend><small>Such as 08:00-17:30, or closed. Two spans: 08:00-12:00, 13:00-17:00. Leave a day empty if nobody knows it.</small><div class="days">${weekdays.map(key =>
   input('hours.' + key, day[key]!, { value: hours?.[key] ? hours[key]!.length ? hours[key]!.join(', ') : 'closed' : '', max: 60 })).join('')}</div></fieldset>`

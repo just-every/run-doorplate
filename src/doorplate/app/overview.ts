@@ -1,6 +1,7 @@
 import { labels, fields } from '../facts.ts'
 import { show } from '../compare.ts'
 import type { overview } from '../overview.ts'
+import { partly } from './listings.ts'
 import { e, type View, page, pill, stars, unknown, when } from './shell.ts'
 
 type All = Awaited<ReturnType<typeof overview>>
@@ -21,13 +22,13 @@ export function overviewPage(view: View, all: All) {
   const listings = all.listings.length ? `<ul class="list">${all.listings.map(row => {
     const wrong = open.filter(item => item.listing_id === row.id).length, sent = all.compared.differences.some(item => item.listing_id === row.id && item.state === 'submitted')
     const unread = all.compared.unread.some(item => (item as { listing_id: string }).listing_id === row.id)
-    return `<li class="spread"><a href="/app/listings?listing=${row.id}">${e(row.site_name)}</a>${row.state === 'not_found' ? pill('not listed', 'bad') : unread ? pill('read it', 'warn') : wrong ? pill(`${wrong} to correct`, 'bad') : sent ? pill('correction submitted', 'warn') : pill('no known difference', 'good')}</li>`
+    return `<li class="spread"><a href="/app/listings?listing=${row.id}">${e(row.site_name)}</a>${row.state === 'not_found' ? pill('not listed', 'bad') : unread ? pill('read it', 'warn') : wrong ? pill(`${wrong} to correct`, 'bad') : sent ? pill('correction submitted', 'warn') : partly(row.id, all.compared) ? pill('only partly read', 'warn') : pill('no known difference', 'good')}</li>`
   }).join('')}</ul>` : '<p class="empty">No listing is on record.</p>'
   const facts = `<dl class="facts">${(['name', 'phone', 'website', 'address', 'service_area', 'hours'] as const).map(field => {
     const fact = all.facts[field]
     return `<dt>${labels[field]}</dt><dd>${!fact ? unknown() : fact.published ? e(show(field, fact.value!)) : pill('not published', 'quiet')}${fact && !fact.confirmed_by ? ' ' + pill('not confirmed', 'warn') : ''}</dd>`
   }).join('')}</dl>`
-  const reviews = all.reviews.length ? `<ul class="list">${all.reviews.slice(0, 3).map(row => `<li><div class="spread"><span>${stars(row.rating)} ${e(row.reviewer ?? 'No name shown')}</span><small>${e(row.site_name)}, ${row.posted_at ? when(row.posted_at) : 'date unknown'}</small></div>${row.text ? `<p>${e(row.text.length > 160 ? row.text.slice(0, 160) + '…' : row.text)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="empty">No review is on record.</p>'
+  const reviews = all.reviews.length ? `<ul class="list">${all.reviews.slice(0, 3).map(row => `<li><div class="spread"><span>${stars(row.rating)} ${e(row.reviewer ?? (row.state === 'erased' ? 'Erased' : 'No name shown'))}</span><small>${e(row.site_name)}, ${row.posted_at ? when(row.posted_at) : 'date unknown'}</small></div>${row.text ? `<p>${e(row.text.length > 160 ? row.text.slice(0, 160) + '…' : row.text)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="empty">No review is on record.</p>'
   return page(view, 'Overview', 'Overview', '', `${tiles}<div class="two"><div class="stack"><section class="card"><h2>What to do next</h2>${next}</section>
 <section class="card"><div class="spread"><h2>Newest reviews</h2><a href="/app/reviews">All reviews</a></div>${reviews}</section></div>
 <div class="stack"><section class="card"><div class="spread"><h2>Listings</h2><a href="/app/listings">All listings</a></div>${listings}</section>

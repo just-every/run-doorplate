@@ -6,7 +6,7 @@ Each fact has its source and the person who confirmed it. A correction replaces 
 
 ## Readings
 
-Record the address of the page, the time and a copy of its text. Enter each value exactly as the page shows it. A value that is not in the copy is refused, so nobody records what should be there by mistake. Name what you looked for and did not find.
+Record the address of the page, the time and a copy of its text. Enter each value exactly as the page shows it. A value that is not in the copy is refused, so nobody records what should be there by mistake. Name what you looked for and did not find. A listing where nobody looked for some of your facts is shown as only partly read.
 
 ## Differences
 

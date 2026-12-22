@@ -62,7 +62,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .change small{display:block;font-size:12px}
 blockquote{border-left:3px solid var(--line);padding-left:14px;margin:8px 0;white-space:pre-wrap}
 pre{white-space:pre-wrap;font:14px/1.55 system-ui;background:#f6f7fc;border-radius:8px;padding:14px;max-height:420px;overflow:auto}
-label{display:grid;gap:5px;font-weight:580;font-size:14px}
+label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;font-weight:580;font-size:14px}
 label small{font-weight:400}
 .check{display:flex;gap:9px;align-items:start;font-weight:480}.check input{width:18px;height:18px;min-height:0;margin:2px 0 0;flex:none}
 input,select,textarea{font:400 16px/1.4 system-ui;color:var(--text);width:100%;min-height:42px;padding:8px 11px;border:1px solid var(--edge);border-radius:8px;background:white}

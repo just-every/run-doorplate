@@ -5,6 +5,7 @@ import { listings, readListings, requireListing } from '../listings.ts'
 import { type Command, type Context, Invalid } from '../model.ts'
 import { readNumbers } from '../numbers.ts'
 import { overview } from '../overview.ts'
+import type { erasePerson } from '../people.ts'
 import { approveReply } from '../replies.ts'
 import { jobLines, readRequest } from '../requests.ts'
 import { reviewLines } from '../reviews.ts'
@@ -16,13 +17,21 @@ import { numbersPage } from './numbers.ts'
 import { overviewPage } from './overview.ts'
 import { requestPage, requestsPage } from './requests.ts'
 import { reviewsPage } from './reviews.ts'
-import { type View, problem } from './shell.ts'
+import { type View, e, outcome, problem } from './shell.ts'
 
 /** Commands a person can run from a page. */
 const allowed = new Set<CommandName>(['fact.save', 'listing.save', 'listing.record_reading', 'correction.record', 'job.record', 'job.skip', 'request.prepare', 'request.record', 'optout.record', 'person.erase', 'review.record', 'review.import', 'review.close', 'reply.draft', 'reply.record_live', 'enquiry.record'])
 const largest = 1_000_000
 
 const html = (body: string, status = 200) => new Response(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' } })
+
+function erasedPage(brand: string, done: Awaited<ReturnType<typeof erasePerson>>) {
+  const count = (number: number, one: string) => `${number} ${one}${number === 1 ? '' : 's'}`
+  return outcome(brand, 'Erased', `<p role="status">${count(done.erased_jobs, 'job')}, ${count(done.erased_reviews, 'review')}, ${count(done.copies_cleaned, 'saved copy').replace('copys', 'copies')} and ${count(done.held_calls_closed, 'waiting call')} no longer name this person.</p>
+<p class="soft">${e(done.kept)}</p><p class="soft">${e(done.outside)}</p>
+${done.perhaps_theirs ? `<h2>Are these theirs too?</h2><p>These reviews carry a like name and are on no job, so they were left. Erase each one that is theirs.</p><ul>${done.perhaps_theirs.map((id, at) => `<li><a href="/app/reviews#${id}">Review ${at + 1}</a></li>`).join('')}</ul>` : ''}
+<p><a href="/app/requests">Back to requests</a></p>`)
+}
 
 async function post(ctx: Context, request: Request, name: string, brand: string, owner: boolean) {
   if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('This form came from another site.', 'forbidden')
@@ -38,6 +47,7 @@ async function post(ctx: Context, request: Request, name: string, brand: string,
       if (!allowed.has(name as CommandName)) throw new Invalid('There is no such action.', 'missing')
       if (name === 'person.erase' && !owner) throw new Invalid('Only the owner can erase a person.', 'forbidden')
       const result = await (commands[name as CommandName] as Command)(ctx, readForm(name as CommandName, form, ctx.actor, ctx.now))
+      if (name === 'person.erase') return html(erasedPage(brand, result as Awaited<ReturnType<typeof erasePerson>>))
       if (back === 'request') back = '/app/requests?id=' + (result as { request_id: string }).request_id
     }
   } catch (error) {

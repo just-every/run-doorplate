@@ -1436,6 +1436,11 @@
           "job_id": {
             "type": "string",
             "pattern": "^job-[0-9a-f-]{36}$"
+          },
+          "review_id": {
+            "type": "string",
+            "pattern": "^review-[0-9a-f-]{36}$",
+            "description": "A review the person wrote. Use it for a reviewer who is on no job, or together with the job or contact."
           }
         },
         "required": [],
@@ -1705,7 +1710,7 @@
               "handed_over",
               "not_sent"
             ],
-            "description": "handed_over: the owner gave it to the customer or took it to send."
+            "description": "sent: it left by mail or text message. handed_over: the customer was given it in person. Taken by the owner to send later is neither: record it when it has gone out."
           },
           "at": {
             "type": "string",

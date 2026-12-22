@@ -1,7 +1,7 @@
 import { type Context, type Input, Invalid, dayOrInstant, daysAfter, daysBetween, id, instant, text } from './model.ts'
 import { companyName, currentFacts } from './facts.ts'
-import { type Listing, listings, requireListing } from './listings.ts'
-import { type Marks, marks, optedOut } from './people.ts'
+import { type Listing, linkAdvice, listings, requireListing } from './listings.ts'
+import { type Marks, carryOptout, marks, optedOut } from './people.ts'
 import { checkPersonalLine, siteNote } from './rules.ts'
 import { siteOf } from './sites.ts'
 import { write } from './write.ts'
@@ -51,38 +51,41 @@ const requestsOf = async (ctx: Context, jobId: string) =>
 const provenAt = (request?: Request) => request && ['sent', 'handed_over'].includes(request.outcome) ? request.outcome_at : null
 
 export async function recordJob(ctx: Context, input: Input) {
-  const ref = text(input, 'ref')!, email = text(input, 'email'), phone = text(input, 'phone')
+  const ref = text(input, 'ref')!
   const finished = dayOrInstant(ctx, input.finished_on, 'finished_on')
-  const known = await marks(ctx, { email, phone })
+  const given = await marks(ctx, input)
   const old = await ctx.db.prepare('SELECT * FROM doorplate_jobs WHERE ref=?').bind(ref).first<Job>()
+  // A correction names what changes. What it leaves out stays.
+  const job = { kind: input.kind ?? old?.kind ?? 'finished_job', what: text(input, 'what') ?? old?.what ?? null,
+    name: text(input, 'name') ?? old?.name ?? null, email: text(input, 'email') ?? old?.email ?? null, phone: text(input, 'phone') ?? old?.phone ?? null }
+  const known: Marks = { email_mark: given.email_mark ?? old?.email_mark ?? null, phone_mark: given.phone_mark ?? old?.phone_mark ?? null }
+  const same = old && old.finished_on === finished && old.name === job.name && old.email_mark === known.email_mark && old.phone_mark === known.phone_mark
   if (old) {
-    const same = old.finished_on === finished && old.name === text(input, 'name') && old.email_mark === known.email_mark && old.phone_mark === known.phone_mark
-    if (same) return { job_id: old.id, ref, already: true }
-    if (old.erased_at) throw new Invalid(`The person behind ${ref} was erased, so its details cannot be filled in again.`, 'conflict')
-    if ((await requestsOf(ctx, old.id)).some(provenAt)) {
+    if (same && old.what === job.what && old.kind === job.kind) return { job_id: old.id, ref, already: true }
+    if (old.erased_at) throw new Invalid(`The contact details behind ${ref} were erased, so they cannot be filled in again.`, 'conflict')
+    if (!same && (await requestsOf(ctx, old.id)).some(provenAt)) {
       throw new Invalid(`A request for ${ref} already went out, so its customer and date stay as they are.`, 'conflict', 'Use another ref for another job.')
     }
-    await write(ctx, ctx.db.prepare('UPDATE doorplate_jobs SET kind=?, finished_on=?, what=?, name=?, email=?, phone=?, email_mark=?, phone_mark=? WHERE id=?')
-      .bind(input.kind ?? old.kind, finished, text(input, 'what') ?? old.what, text(input, 'name'), email, phone, known.email_mark, known.phone_mark, old.id))
-    return { job_id: old.id, ref, corrected: true, ...await outlook(ctx, old.id, known) }
   }
-  const twin = await ctx.db.prepare(`SELECT ref FROM doorplate_jobs WHERE substr(finished_on,1,10)=? AND (email_mark=? OR phone_mark=?) LIMIT 1`)
-    .bind(finished.slice(0, 10), known.email_mark, known.phone_mark).first<string>('ref')
+  const twin = same ? null : await ctx.db.prepare(`SELECT ref FROM doorplate_jobs WHERE ref<>? AND substr(finished_on,1,10)=? AND (email_mark=? OR phone_mark=?) LIMIT 1`)
+    .bind(ref, finished.slice(0, 10), known.email_mark, known.phone_mark).first<string>('ref')
   if (twin && input.another_job !== true) {
     throw new Invalid(`${twin} is already on record for the same customer on the same day.`, 'already_done',
       'If this is the same job, use that ref. If it really is another job for this customer, repeat the call with another_job:true and a new idempotency_key.')
   }
-  const jobId = id('job')
-  const made = await write(ctx, ctx.db.prepare(`INSERT INTO doorplate_jobs (id, ref, kind, finished_on, what, name, email, phone, email_mark, phone_mark, recorded_by, recorded_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (ref) DO NOTHING`)
-    .bind(jobId, ref, input.kind ?? 'finished_job', finished, text(input, 'what'), text(input, 'name'), email, phone, known.email_mark, known.phone_mark, ctx.actor, ctx.now))
-  if (!made) throw new Invalid(`${ref} was recorded at the same moment by someone else.`, 'conflict')
-  return { job_id: jobId, ref, ...await outlook(ctx, jobId, known) }
-}
-
-async function outlook(ctx: Context, jobId: string, known: Marks) {
-  const stopped = await optedOut(ctx, { id: jobId, ...known })
-  return stopped ? { may_ask: false, reason: 'This person opted out or was erased earlier. Do not ask them.' } : { may_ask: true }
+  const jobId = old?.id ?? id('job'), carried = await carryOptout(ctx, { id: jobId, ...known }, old ?? undefined)
+  const values = [job.kind, finished, job.what, job.name, job.email, job.phone, known.email_mark, known.phone_mark]
+  const made = await write(ctx, old
+    ? ctx.db.prepare('UPDATE doorplate_jobs SET kind=?, finished_on=?, what=?, name=?, email=?, phone=?, email_mark=?, phone_mark=? WHERE id=? AND erased_at IS NULL').bind(...values, jobId)
+    : ctx.db.prepare(`INSERT INTO doorplate_jobs (kind, finished_on, what, name, email, phone, email_mark, phone_mark, id, ref, recorded_by, recorded_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (ref) DO NOTHING`).bind(...values, jobId, ref, ctx.actor, ctx.now), carried.statements)
+  if (!made) throw new Invalid(`${ref} was recorded or erased at the same moment by someone else.`, 'conflict')
+  // Without an address or number only the name and day can hint that a job is on record twice.
+  const alike = known.email_mark || known.phone_mark || !job.name ? null : await ctx.db.prepare(`SELECT ref FROM doorplate_jobs
+    WHERE id<>? AND substr(finished_on,1,10)=? AND lower(name)=lower(?) LIMIT 1`).bind(jobId, finished.slice(0, 10), job.name).first<string>('ref')
+  return { job_id: jobId, ref, ...(old ? { corrected: true } : {}), may_ask: carried.may_ask,
+    ...(carried.may_ask ? {} : { reason: 'The person of this job opted out or was erased earlier. Do not ask them.' }),
+    ...(alike ? { same_name_same_day: alike, advice: `${alike} has the same name and day. If it is the same job, do not ask twice: call doorplate.job.skip for one of them with reason asked_for_another_job.` } : {}) }
 }
 
 /** Reasons a job is not asked. How happy the customer seemed is not one of them. */
@@ -118,8 +121,8 @@ async function chooseListing(ctx: Context, input: Input): Promise<Listing> {
 }
 function refuseSite(note: Awaited<ReturnType<typeof siteNote>>) {
   if (note.asking === 'forbidden') {
-    throw new Invalid(`${note.name} does not allow asking for reviews. Note of ${note.read_at!.slice(0, 10)} from ${note.source_url}: ${note.note}`, 'rule_refused',
-      'Choose another site. If the site has changed its rules, read its page and save a newer note with doorplate.rules.save.')
+    throw new Invalid(`${note.name} does not allow asking for reviews. ${note.basis === 'saved' ? `Note read on ${note.read_at!.slice(0, 10)}` : `Starter note of ${note.gathered_on}, gathered from search summaries and not read at the source`}, ${note.source_url}: ${note.note}`, 'rule_refused',
+      'Choose another site. If the site\'s own page says something else, save what it says with doorplate.rules.save.')
   }
   if (note.asking === 'unknown' || note.asking === 'unclear') {
     throw new Invalid(`${note.asking === 'unknown' ? `Nobody has recorded what ${note.name} says about asking for reviews.` : `The note on ${note.name} leaves open whether asking is allowed.`} Asking is not prepared on a guess.`, 'rule_refused',
@@ -140,7 +143,8 @@ export async function prepareRequest(ctx: Context, input: Input) {
     if (daysBetween(sent, ctx.now) < followUpAfter) throw new Invalid(`The first request went out at ${sent}. A follow-up may be prepared from ${daysAfter(sent, followUpAfter)}.`, 'too_early', 'Wait. A review may arrive in the meantime.')
   }
   const listing = step === 2 && input.site === undefined && input.listing_id === undefined ? await requireListing(ctx, first!.listing_id) : await chooseListing(ctx, input)
-  refuseSite(await siteNote(ctx, listing.site, listing.site_name))
+  const note = await siteNote(ctx, listing.site, listing.site_name)
+  refuseSite(note)
   const requestId = id('request')
   const made = await write(ctx, ctx.db.prepare(`INSERT INTO doorplate_requests (id, job_id, step, listing_id, review_url, personal_line, stop_token, prepared_by, prepared_at)
     SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM doorplate_optouts WHERE mark IN (?,?,?)) ON CONFLICT DO NOTHING`)
@@ -149,7 +153,9 @@ export async function prepareRequest(ctx: Context, input: Input) {
   if (!made) throw new Invalid('This job was asked, or this person opted out, at the same moment.', 'conflict')
   const { results: others } = await ctx.db.prepare(`SELECT j.ref, r.outcome_at AS asked_at FROM doorplate_requests r JOIN doorplate_jobs j ON j.id=r.job_id
     WHERE j.id<>? AND (j.email_mark=? OR j.phone_mark=?) AND r.outcome IN ('sent','handed_over') ORDER BY r.outcome_at DESC LIMIT 5`).bind(job.id, job.email_mark, job.phone_mark).all()
-  return { ...brief((await requestsOf(ctx, job.id))[step - 1]!, job), site: listing.site,
+  const review_url_advice = linkAdvice(listing)
+  return { ...brief((await requestsOf(ctx, job.id))[step - 1]!, job), site: listing.site, ...(review_url_advice ? { review_url_advice } : {}),
+    ...(note.basis === 'starter' ? { site_rule_advice: note.advice } : {}),
     ...(others.length ? { asked_for_other_jobs: others, advice: 'This customer was asked about other jobs. If another request would not be welcome, call doorplate.job.skip with reason asked_for_another_job.' } : {}),
     next: 'Nothing has been sent. Read the text and the address with doorplate.request.read, send it unchanged with whatever sends the company\'s mail or hand it to the owner, then record what happened with doorplate.request.record.' }
 }
@@ -184,6 +190,8 @@ export function wording(input: { company: string; site: string; name: string | n
   }
 }
 
+const linkOf = (request: Request, listing: Listing) => provenAt(request) ? request.review_url : listing.review_url ?? request.review_url
+
 export async function readRequest(ctx: Context, input: Input) {
   const request = await ctx.db.prepare('SELECT * FROM doorplate_requests WHERE id=?').bind(input.request_id).first<Request>()
   if (!request) throw new Invalid('No request has this request_id.', 'missing', 'Call doorplate.request.list for the requests on record.')
@@ -195,9 +203,11 @@ export async function readRequest(ctx: Context, input: Input) {
   if (!reason && !company) reason = 'The company name is not on record, so the text has no sender. Save the name with doorplate.fact.save.'
   if (!reason) try { refuseSite(await siteNote(ctx, listing.site, listing.site_name)) } catch (error) { reason = (error as Error).message }
   const stop = `${ctx.origin}/stop/${request.stop_token}`
-  return { ...brief(request, job), site: listing.site, site_name: listing.site_name, may_send: !reason, ...(reason ? { reason } : {}),
+  // Until it went out, the request carries the address now on record.
+  const url = linkOf(request, listing), review_url_advice = linkAdvice(listing, url)
+  return { ...brief(request, job), site: listing.site, site_name: listing.site_name, may_send: !reason, ...(reason ? { reason } : {}), ...(review_url_advice ? { review_url_advice } : {}),
     to: stopped ? null : { name: job.name, email: job.email, phone: job.phone },
-    ...(company && !stopped ? wording({ company, site: listing.site_name, name: job.name, line: request.personal_line, url: request.review_url, stop, step: request.step,
+    ...(company && !stopped ? wording({ company, site: listing.site_name, name: job.name, line: request.personal_line, url, stop, step: request.step,
       asked_on: provenAt(first)?.slice(0, 10) ?? null }) : {}),
     prepared_at: request.prepared_at, prepared_by: request.prepared_by, outcome_by: request.outcome_by, evidence: request.evidence, sent_after_optout: request.after_optout === 1,
     send_as: job.email || job.phone ? 'Send subject and text by email, or short_text as a text message. Send them unchanged, once.' : 'There is no email or phone on record. Hand the text to the owner to give to the customer.' }
@@ -213,8 +223,8 @@ export async function recordRequest(ctx: Context, input: Input) {
   if (Date.parse(at) < Date.parse(request.prepared_at) - 300_000) throw new Invalid(`This request was prepared at ${request.prepared_at}, after the time given in at.`)
   const stopped = await optedOut(ctx, job)
   const late = outcome !== 'not_sent' && stopped && stopped.said_at < at ? 1 : 0
-  const changed = await write(ctx, ctx.db.prepare('UPDATE doorplate_requests SET outcome=?, outcome_at=?, outcome_by=?, evidence=?, after_optout=? WHERE id=? AND outcome=?')
-    .bind(outcome, at, text(input, 'by'), text(input, 'evidence'), late, request.id, request.outcome))
+  const changed = await write(ctx, ctx.db.prepare('UPDATE doorplate_requests SET outcome=?, outcome_at=?, outcome_by=?, evidence=?, after_optout=?, review_url=? WHERE id=? AND outcome=?')
+    .bind(outcome, at, text(input, 'by'), text(input, 'evidence'), late, linkOf(request, await requireListing(ctx, request.listing_id, false)), request.id, request.outcome))
   if (!changed) throw new Invalid('This request changed at the same moment.', 'conflict')
   return { ...brief({ ...request, outcome, outcome_at: at }, job),
     ...(late ? { warning: 'This went out after the person had opted out. Tell the owner and find out why.' } : {}),
