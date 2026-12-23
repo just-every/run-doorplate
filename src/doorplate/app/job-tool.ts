@@ -1,3 +1,4 @@
+import { askFromOnePlace } from '../connections.ts'
 import { connectJobTool, disconnectJobTool, type JobTool } from '../job-tool.ts'
 import { type Context, Invalid } from '../model.ts'
 import { e, form, outcome, type View, whenIn } from './shell.ts'
@@ -21,5 +22,5 @@ export async function changeJobTool(ctx: Context, name: string, brand: string, o
   const { address, secret } = await connectJobTool(ctx, root)
   return outcome(brand, 'Connect your job tool', `<p role="status">Enter both in your job tool, where it asks for your review tool.</p>
 <h2>Address</h2><pre id="address">${e(address)}</pre><h2>Signing secret</h2><pre id="secret">${e(secret)}</pre>
-<p class="soft">The secret is shown only now. If you lose it, make a new one.</p><p><a href="/app/requests">Back to requests</a></p>`)
+<p class="soft">The secret is shown only now. If you lose it, make a new one.</p><p>${e(askFromOnePlace)} Doorplate cannot see what it sends.</p><p><a href="/app/requests">Back to requests</a></p>`)
 }

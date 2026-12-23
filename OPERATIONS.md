@@ -77,7 +77,11 @@ Scheduling, off-host storage and disaster recovery remain duties of the installa
 Keep a private source reference and configuration backup. Stop writes before taking a database snapshot. Preserve all applied migration names and bytes. Restore to an empty target, validate owner access and revocations, then compare facts, listings, requests, reviews and opt-outs. Keep requests unsent until the comparison succeeds, because an older archive may lack a newer opt-out.
 ## Public routes
 
-`/stop/{token}` is the only public product route. A message to a customer carries the link. Opening it changes nothing, because mail programs open links by themselves. The button records the opt-out. The token identifies one request and shows no personal details. Keep request logs private, because they hold these addresses.
+Two product routes work without a sign-in: `/stop/{token}` and `/api/doorplate/jobs`.
+
+`/stop/{token}` is for customers. A message to a customer carries the link. Opening it changes nothing, because mail programs open links by themselves. The button records the opt-out. The token identifies one request and shows no personal details. Keep request logs private, because they hold these addresses.
+
+`/api/doorplate/jobs` takes finished jobs from the [connected job tool](docs/connect-jobs.md) and refuses everything it did not sign in the last five minutes. The owner makes the secret under **Requests**. It is stored sealed with `SESSION_SECRET` and is in no archive. After a restore, or after `SESSION_SECRET` changes, the owner makes a new one. Until then the job tool gets 401. Agent Pause does not stop these jobs, because they are only recorded and prepared. **Disconnect** does.
 
 Everything under `/app` needs a signed-in person with a role in this workspace. `/mcp` is the agent door.
 

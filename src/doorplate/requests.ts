@@ -53,8 +53,9 @@ const provenAt = (request?: Request) => request && ['sent', 'handed_over'].inclu
 
 /** Other jobs of the same address or number on the same day of the company. */
 export async function sameCustomerAndDay(ctx: Pick<Context, 'db'>, job: Marks & { ref: string; finished_on: string }) {
-  const [zone, { results }] = await Promise.all([companyZone(ctx.db), ctx.db.prepare('SELECT ref, finished_on, skip_reason FROM doorplate_jobs WHERE ref<>? AND (email_mark=? OR phone_mark=?)')
-    .bind(job.ref, job.email_mark, job.phone_mark).all<{ ref: string; finished_on: string; skip_reason: string | null }>()])
+  const [zone, { results }] = await Promise.all([companyZone(ctx.db), ctx.db.prepare(`SELECT ref, finished_on, skip_reason, j.rowid AS place, EXISTS (SELECT 1 FROM doorplate_requests r WHERE r.job_id=j.id) AS has_request
+    FROM doorplate_jobs j WHERE ref<>? AND (email_mark=? OR phone_mark=?)`)
+    .bind(job.ref, job.email_mark, job.phone_mark).all<{ ref: string; finished_on: string; skip_reason: string | null; place: number; has_request: number }>()])
   return results.filter(row => dayOf(zone, row.finished_on) === dayOf(zone, job.finished_on))
 }
 
@@ -145,8 +146,13 @@ export async function prepareRequest(ctx: Context, input: Input) {
   const before = await requestsOf(ctx, job.id), [first] = before, old = before[step - 1]
   const line = text(input, 'personal_line')
   if (line) checkPersonalLine(line)
-  if (old && job.skip_reason && !provenAt(old)) await write(ctx, ctx.db.prepare('UPDATE doorplate_jobs SET skip_reason=NULL, skipped_at=NULL WHERE id=?').bind(job.id))
-  if (old) return { ...brief(old, job), already: true, note: step === 1 ? 'This job already has its one request. It was not prepared again.' : 'This job already has its one follow-up. There is no third request.' }
+  if (old) {
+    // As with a first preparation: whoever prepares a job that was left out wants it asked after all.
+    const taken_up = job.skip_reason !== null && !provenAt(old)
+    if (taken_up) await write(ctx, ctx.db.prepare('UPDATE doorplate_jobs SET skip_reason=NULL, skipped_at=NULL WHERE id=?').bind(job.id))
+    return { ...brief(old, job), already: true, note: step === 2 ? 'This job already has its one follow-up. There is no third request.' :
+      `This job already has its one request. It was not prepared again.${taken_up ? ` The job was marked as not to be asked (${job.skip_reason}). That mark is gone.` : ''}` }
+  }
   await refusePerson(ctx, job)
   if (step === 2) {
     const sent = provenAt(first)
@@ -162,14 +168,19 @@ export async function prepareRequest(ctx: Context, input: Input) {
     .bind(requestId, job.id, step, listing.id, listing.review_url ?? first!.review_url, line, crypto.randomUUID().replaceAll('-', ''), ctx.actor, ctx.now, job.email_mark, job.phone_mark, `job:${job.id}`),
     [ctx.db.prepare('UPDATE doorplate_jobs SET skip_reason=NULL, skipped_at=NULL WHERE id=? AND EXISTS (SELECT 1 FROM doorplate_requests WHERE id=?)').bind(job.id, requestId)])
   if (!made) throw new Invalid('This job was asked, or this person opted out, at the same moment.', 'conflict')
-  const { results: others } = await ctx.db.prepare(`SELECT j.ref, r.outcome_at AS asked_at FROM doorplate_requests r JOIN doorplate_jobs j ON j.id=r.job_id
-    WHERE j.id<>? AND (j.email_mark=? OR j.phone_mark=?) AND r.outcome IN ('sent','handed_over') ORDER BY r.outcome_at DESC LIMIT 5`).bind(job.id, job.email_mark, job.phone_mark).all()
   const review_url_advice = linkAdvice(listing)
   return { ...brief((await requestsOf(ctx, job.id))[step - 1]!, job), site: listing.site, ...(review_url_advice ? { review_url_advice } : {}),
     ...(step === 2 && !await companyZone(ctx.db) ? { date_advice: unnamedDay } : {}),
     ...(note.basis === 'starter' ? { site_rule_advice: note.advice } : {}),
-    ...(others.length ? { asked_for_other_jobs: others, advice: 'This customer was asked about other jobs. If another request would not be welcome, call doorplate.job.skip with reason asked_for_another_job.' } : {}),
+    ...await askedBefore(ctx, job),
     next: 'Nothing has been sent. Read the text and the address with doorplate.request.read, send it unchanged with whatever sends the company\'s mail or hand it to the owner, then record what happened with doorplate.request.record.' }
+}
+
+/** Requests to the same customer about other jobs. Whoever sends has to see them, also when the request was prepared by itself. */
+async function askedBefore(ctx: Context, job: Job) {
+  const { results } = await ctx.db.prepare(`SELECT j.ref, r.outcome_at AS asked_at FROM doorplate_requests r JOIN doorplate_jobs j ON j.id=r.job_id
+    WHERE j.id<>? AND (j.email_mark=? OR j.phone_mark=?) AND r.outcome IN ('sent','handed_over') ORDER BY r.outcome_at DESC LIMIT 5`).bind(job.id, job.email_mark, job.phone_mark).all()
+  return results.length ? { asked_for_other_jobs: results, advice: 'This customer was asked about other jobs. If another request would not be welcome, call doorplate.job.skip with reason asked_for_another_job.' } : {}
 }
 
 const unnamedDay = `The follow-up names no date for the first request. ${noZone} Then read the request again.`
@@ -224,7 +235,7 @@ export async function readRequest(ctx: Context, input: Input) {
     to: stopped ? null : { name: job.name, email: job.email, phone: job.phone },
     ...(company && !stopped ? wording({ company, site: listing.site_name, name: job.name, line: request.personal_line, url, stop, step: request.step,
       asked_on: zone && sentFirst ? spokenDay(zone, sentFirst) : null }) : {}),
-    ...(request.step === 2 && !zone && !stopped ? { date_advice: unnamedDay } : {}),
+    ...(request.step === 2 && !zone && !stopped ? { date_advice: unnamedDay } : {}), ...(reason || request.step === 2 ? {} : await askedBefore(ctx, job)),
     prepared_at: request.prepared_at, prepared_by: request.prepared_by, outcome_by: request.outcome_by, evidence: request.evidence, sent_after_optout: request.after_optout === 1,
     send_as: job.email || job.phone ? 'Send subject and text by email, or short_text as a text message. Send them unchanged, once.' : 'There is no email or phone on record. Hand the text to the owner to give to the customer.' }
 }

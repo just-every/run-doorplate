@@ -23,12 +23,13 @@ Judged from the code and tests at commit `a34b6d8ed4ab7a3342bba2c47ea651b5038309
 
 Core · published · **done**
 
-**Requirement.** Keep one current value for each of name, category, address, service area, phone, website, hours, services and links. Each version holds its source, who confirmed it and when. A fact the company does not publish differs from a fact nobody has recorded. Earlier versions remain readable.
+**Requirement.** Keep one current value for each of name, category, address, service area, phone, website, hours, services and links. Each version holds its source, who confirmed it and when. A fact the company does not publish differs from a fact nobody has recorded. Earlier versions remain readable. What set-up was told about the company is on record from the first start, not confirmed, and replaces nothing.
 
 **Acceptance.**
 
 1. Record a phone number confirmed by the owner, then a corrected one. The current record shows the second with its source, person and time. The first stays in the history.
 2. Mark the address as not published. The record says so, and a listing that shows an address is reported as a difference.
+3. Set up with the name and phone of a company, then start. Both are on record as not confirmed. Correct one, then start again. The correction stays.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/open.mjs`
 **Gap.** None.
@@ -113,13 +114,15 @@ Core · published · **done**
 
 Core · published · **done**
 
-**Requirement.** The owner connects the tool that holds the company's jobs with an address and a signing secret shown once. Each finished job it reports is recorded once and its request is prepared under the same rules as any other. A customer who wants no messages there is opted out here. A finished job that is undone before its request went out may no longer be asked about. An open problem is no reason to leave a customer out.
+**Requirement.** The owner connects the tool that holds the company's jobs with an address and a signing secret shown once. Each finished job it reports is recorded once and its request is prepared under the same rules as any other. A customer who wants no messages there is opted out here, whatever comes first and under whatever address a later job arrives. A person who was erased does not come back with name or contact. What a person decided about a job is not undone by a later report. A finished job that is undone before its request went out may no longer be asked about. An open problem is no reason to leave a customer out.
 
 **Acceptance.**
 
 1. Report a finished job twice. One job and one prepared request exist. The same event with other content is refused.
 2. Report a job with a wrong or outdated signature, or after the owner made a new secret. It is refused and nothing is recorded.
 3. Report a customer who wants no messages, then a job that is undone. Neither request may be sent.
+4. Report that a customer wants no messages, then their first job, then another with a new address. Neither is asked.
+5. Report two jobs of one customer at the same moment. Both are on record and one request exists.
 
 **Evidence.** `tests/doorplate.test.mjs`
 **Gap.** None.

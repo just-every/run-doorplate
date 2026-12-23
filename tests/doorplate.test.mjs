@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyAnswers, setupHints } from '../src/doorplate/first-run.ts'
 import { expireContacts } from '../src/doorplate/people.ts'
 import { autonomousPolicy, heldPolicy } from './agent-signing.mjs'
 import { code, done, installation } from './agent-installation.mjs'
@@ -100,22 +102,29 @@ test('one honest request, one follow-up, and an opt-out that nothing undoes', as
   assert.throws(() => sql.exec('DELETE FROM doorplate_optouts'), /final/)
 })
 
-test('a finished job arrives from the job tool by itself and gets its one request', async t => {
-  const { read, write, sql, web, cookie } = await company(t)
-  const act = (name, headers = {}) => web(new Request(`https://doorplate.test/app/do/${name}`, { method: 'POST', headers: { origin: 'https://doorplate.test', cookie, 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: '' }))
+const finished = (eventId, job, customer, data, extra) => ({ eventId, type: 'job.finished', subject: 'Sweep', occurredAt: day(1), email: `${customer}@example.invalid`,
+  data: { job, customer, name: customer, service: 'Sweep one flue', invoice: 'open', openProblem: false, doNotContact: false, ...data }, ...extra })
+const changed = (eventId, customer, data, extra) => ({ eventId, type: 'customer.changed', subject: 'Customer changed', occurredAt: day(0), data: { customer, openProblem: false, doNotContact: false, undone: false, ...data }, ...extra })
+/** A company whose owner connects the job tool in the app. `send` is the job tool. */
+async function jobTool(t) {
+  const door = await company(t)
+  const act = (name, headers = {}) => door.web(new Request(`https://doorplate.test/app/do/${name}`, { method: 'POST', headers: { origin: 'https://doorplate.test', cookie: door.cookie, 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: '' }))
+  let tool
   const connect = async () => {
     const shown = await (await act('tool.connect')).text()
-    return { address: shown.match(/<pre id="address">([^<]+)/)[1], secret: shown.match(/<pre id="secret">([^<]+)/)[1] }
+    return tool = { address: shown.match(/<pre id="address">([^<]+)/)[1], secret: shown.match(/<pre id="secret">([^<]+)/)[1] }
   }
-  let tool = await connect()
   const send = async (event, { at = Math.floor(Date.now() / 1000), secret = tool.secret } = {}) => {
     const body = JSON.stringify(event)
-    return (await web(new Request(tool.address, { method: 'POST', body, headers: { 'x-orbit-timestamp': String(at), 'x-orbit-signature': createHmac('sha256', secret).update(`${at}.${body}`).digest('hex') } }))).status
+    return (await door.web(new Request(tool.address, { method: 'POST', body, headers: { 'x-orbit-timestamp': String(at), 'x-orbit-signature': createHmac('sha256', secret).update(`${at}.${body}`).digest('hex') } }))).status
   }
-  const finished = (eventId, job, customer, data) => ({ eventId, type: 'job.finished', subject: 'Sweep', occurredAt: day(1), email: `${customer}@example.invalid`,
-    data: { job, customer, name: customer, service: 'Sweep one flue', invoice: 'open', openProblem: false, doNotContact: false, ...data } })
-  const changed = (eventId, customer, data) => ({ eventId, type: 'customer.changed', subject: 'Customer changed', occurredAt: day(0), data: { customer, openProblem: false, doNotContact: false, undone: false, ...data } })
-  const states = async () => Object.fromEntries((await read('request.list', {})).jobs.map(job => [job.ref, job.state]))
+  const states = async () => Object.fromEntries((await door.read('request.list', {})).jobs.map(job => [job.ref, job.state]))
+  return { ...door, act, connect, send, states }
+}
+
+test('a finished job arrives from the job tool by itself and gets its one request', async t => {
+  const { read, write, sql, connect, act, send, states } = await jobTool(t)
+  const old = await connect()
 
   const first = finished('e1', 'job-1', 'mara')
   assert.equal(await send(first, { secret: 'another secret' }), 401)
@@ -141,15 +150,63 @@ test('a finished job arrives from the job tool by itself and gets its one reques
   assert.equal(await send(finished('e9', 'job-1', 'mara')), 200)
   assert.doesNotMatch(JSON.stringify(['doorplate_jobs', 'doorplate_job_events'].map(name => sql.prepare(`SELECT * FROM ${name}`).all().filter(row => row.job_id || row.ref === 'job-1'))), /mara@/)
 
-  assert.equal(JSON.stringify(sql.prepare('SELECT * FROM doorplate_job_tool').all()).includes(tool.secret), false)
+  assert.equal(JSON.stringify(sql.prepare('SELECT * FROM doorplate_job_tool').all()).includes(old.secret), false)
   const { job_tool } = await read('connection.read', {})
-  assert.deepEqual([job_tool.state, job_tool.events, JSON.stringify(job_tool).includes(tool.secret)], ['connected', 9, false])
-  const old = tool.secret
-  tool = await connect()
-  assert.deepEqual([await send(finished('e10', 'job-6', 'kit'), { secret: old }), await send(finished('e10', 'job-6', 'kit'))], [401, 200])
+  assert.deepEqual([job_tool.state, job_tool.events, JSON.stringify(job_tool).includes(old.secret)], ['connected', 9, false])
+  await connect()
+  assert.deepEqual([await send(finished('e10', 'job-6', 'kit'), { secret: old.secret }), await send(finished('e10', 'job-6', 'kit'))], [401, 200])
   assert.equal((await act('tool.connect', { origin: 'https://elsewhere.example' })).status, 403)
   assert.equal((await act('tool.disconnect')).status, 200)
   assert.equal(await send(finished('e11', 'job-7', 'kit')), 401)
+})
+
+test('the job tool gets nobody asked who said no, was erased, was left out by a person or was asked already', async t => {
+  const story = (name, run) => t.test(name, async t => { const tool = await jobTool(t); await tool.connect(); await run(tool) })
+  const all = async (send, events) => { for (const event of events) assert.equal(await send(event), 200) }
+  await story('a no that arrives before the first job, or with another job and address', async ({ send, states }) => {
+    await all(send, [changed('1', 'ann', { doNotContact: true }), finished('2', 'A', 'ann', { doNotContact: undefined }),
+      finished('3', 'B1', 'bo', { doNotContact: true }), finished('4', 'B2', 'bo', {}, { email: 'bo.new@example.invalid' }),
+      // Here only the address connects the no with a job, because the tool names another customer.
+      changed('5', 'cy-1', { doNotContact: true }, { email: 'cy@example.invalid' }), finished('6', 'C', 'cy')])
+    assert.deepEqual(await states(), { A: 'opted_out', B1: 'opted_out', B2: 'opted_out', C: 'opted_out' })
+  })
+  await story('an erased person does not come back with name and contact', async ({ send, states, write, sql }) => {
+    await all(send, [finished('1', 'A', 'dee')])
+    await write('person.erase', { email: 'dee@example.invalid' })
+    await all(send, [finished('2', 'B', 'dee', { phone: '07700 900111' }), finished('3', 'C', 'dee', { phone: '07700 900111' }, { email: undefined })])
+    assert.doesNotMatch(JSON.stringify(sql.prepare('SELECT * FROM doorplate_jobs').all()), /dee|900111/)
+    const { A, ...later } = await states()
+    assert.deepEqual([A, later], ['erased', { B: 'opted_out', C: 'opted_out' }])
+  })
+  await story('a person\'s decision not to ask stays when the tool reports the job again', async ({ send, states, write }) => {
+    await all(send, [finished('1', 'A', 'eli')])
+    await write('job.skip', { ref: 'A', reason: 'not_a_customer' })
+    await all(send, [finished('2', 'A', 'eli', { service: 'Swept twice' }), changed('3', 'eli', { job: 'A', undone: true }), finished('4', 'A', 'eli')])
+    assert.deepEqual(await states(), { A: 'skipped' })
+  })
+  await story('undone may arrive before the job, and lets the other job of that day be asked', async ({ send, states }) => {
+    await all(send, [changed('1', 'fay', { job: 'A', undone: true }), finished('2', 'A', 'fay'), finished('3', 'B', 'gus'), finished('4', 'C', 'gus')])
+    assert.deepEqual(await states(), { A: 'skipped', B: 'to_send', C: 'skipped' })
+    await all(send, [changed('5', 'gus', { job: 'B', undone: true })])
+    assert.deepEqual(await states(), { A: 'skipped', B: 'skipped', C: 'to_send' })
+    assert.equal(await send(changed('6', 'gus', { job: 'C', undone: 'yes' })), 400, 'nothing is guessed from an unclear value')
+  })
+  await story('two jobs of one customer at the same moment are one request', async ({ send, states }) => {
+    assert.deepEqual(await Promise.all([send(finished('1', 'A', 'hal')), send(finished('2', 'B', 'hal'))]), [200, 200])
+    assert.deepEqual(Object.values(await states()).sort(), ['skipped', 'to_send'])
+  })
+  await story('jobs from long ago are recorded and not asked, and an earlier request is named', async ({ send, states, read, write }) => {
+    await all(send, [finished('1', 'A', 'ivy', {}, { occurredAt: day(200) }), finished('2', 'B', 'ivy', {}, { occurredAt: day(9) })])
+    assert.deepEqual(await states(), { A: 'skipped', B: 'to_send' })
+    const requestOf = async ref => (await read('request.list', {})).jobs.find(job => job.ref === ref).requests[0].request_id
+    await write('request.record', { request_id: await requestOf('B'), outcome: 'sent', at: new Date().toISOString(), by: 'Mail', evidence: 'Message id 1' })
+    await all(send, [finished('3', 'C', 'ivy')])
+    assert.deepEqual((await read('request.read', { request_id: await requestOf('C') })).asked_for_other_jobs?.map(row => row.ref), ['B'])
+  })
+  await story('the record of events names nobody', async ({ send, sql }) => {
+    await all(send, [finished('job of joy@example.invalid', 'A', 'joy@example.invalid', {}, { email: 'joy@example.invalid' })])
+    assert.doesNotMatch(JSON.stringify(sql.prepare('SELECT * FROM doorplate_job_events').all()), /joy/)
+  })
 })
 
 test('erasing a person leaves nothing that names them, and they are still never asked', async t => {
@@ -223,6 +280,37 @@ test('a review is kept once, and an answer is live only with its approved words 
   const posted = await write('reply.record_live', { ...live, read_at: new Date().toISOString(), text: 'Thanks, Jon.', copy: 'Jon P. They came the next day. Owner: Thanks, Jon.' })
   assert.equal(posted.as_approved, false)
   assert.equal((await read('review.read', { review_id })).review.state, 'answered')
+})
+
+test('what set-up was told about the company becomes facts that the owner still confirms', async t => {
+  const { sql, env, tool, adopt } = await installation(t)
+  await adopt(autonomousPolicy())
+  const content = { name: 'Ashby Chimney Sweeps', timeZone: 'Europe/London', address: 'Mill Lane 3', phone: '12', website: 'https://ashby.example',
+    hours: { mon: ['08:00-17:00'], sun: [] }, offers: [{ name: 'Sweep one flue', price: 70 }, { name: 'Sweep one flue' }], serviceArea: ['Ashby'] }
+  const start = async (answers, bindings = env) => (await withFirstRun({ fetch: async () => new Response('open') }, { content: answers.content, apply: applyAnswers(answers) }).fetch(new Request('https://doorplate.test'), bindings)).text()
+  const facts = async () => done(await tool('fact.read')).facts
+  assert.equal(await start({}), 'open')
+  assert.deepEqual(await facts(), [])
+  assert.equal(await start({ content }, { ...env, RER_DEMO: '1' }), 'open')
+  assert.deepEqual(await facts(), [], 'a demo keeps its own data')
+  // One value came from a person first. Another is not a phone number and stays unknown instead of stopping the start.
+  done(await tool('fact.save', { website: 'https://ashby.example/home', source: 'Owner', confirmed_by: 'Ines', confirmed_at: day(1), idempotency_key: 'k1' }))
+  assert.equal(await start({ content }), 'open')
+  assert.deepEqual((await facts()).map(row => [row.field, row.value, row.confirmed_by]), [['name', 'Ashby Chimney Sweeps', null],
+    ['website', 'https://ashby.example/home', 'Ines'], ['hours', { mon: ['08:00-17:00'], sun: [] }, null], ['services', ['Sweep one flue'], null]])
+  const workspace = done(await tool('workspace.read'))
+  assert.deepEqual([workspace.company, workspace.time_zone, workspace.facts.unconfirmed], ['Ashby Chimney Sweeps', null, ['name', 'hours', 'services']])
+  // The owner's later word stays when the app starts again, also with changed answers.
+  done(await tool('fact.save', { name: 'Ashby Sweeps', source: 'Owner', idempotency_key: 'k2' }))
+  await start({ content }), await start({ content: { ...content, name: 'Another name', phone: '01632 960144' } })
+  assert.deepEqual((await facts()).slice(0, 2).map(row => row.value), ['Ashby Sweeps', '01632 960144'])
+  assert.equal(sql.prepare("SELECT count(*) AS n FROM doorplate_facts WHERE recorded_by='Set-up'").get().n, 4)
+
+  const other = await installation(t)
+  await start({ content: { name: 'Doorplate' }, contentNameAssumed: true }, other.env)
+  assert.equal(other.sql.prepare('SELECT count(*) AS n FROM doorplate_facts').get().n, 0, 'the name of the product is not the name of the company')
+  assert.deepEqual(setupHints({ name: 'Ashby', timeZone: 'Europe/London', contact: { address: 'Mill Lane 3' } }), { zone: 'Europe/London', address: true })
+  assert.deepEqual(setupHints({ name: 'Doorplate' }), { zone: null, address: false })
 })
 
 test('a number nobody recorded is unknown with its reason, and a month that is not over is not compared', async t => {

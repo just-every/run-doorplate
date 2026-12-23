@@ -2,6 +2,9 @@ import { storageReady } from './doorplate/readiness.ts'
 import { expireContacts } from './doorplate/people.ts'
 import { doorplate } from './doorplate/http'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyAnswers, type Answers } from './doorplate/first-run.ts'
+import firstRun from './first-run.json'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
 import { Hono } from 'hono'
@@ -29,7 +32,8 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo<Bindings, ExportedHandler<Bindings>>({
+const answers: Answers = firstRun
+const worker = {
   async scheduled(_event, env) {
     await expireContacts({ db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' })
   },
@@ -48,4 +52,6 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     if (product) return product
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },
-} satisfies ExportedHandler<Bindings>)
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun<Bindings, ExportedHandler<Bindings>>(worker, { content: answers.content, apply: applyAnswers(answers) }))

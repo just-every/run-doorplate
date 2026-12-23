@@ -26,7 +26,8 @@
       "clauses": [
         "RULE-001",
         "ASK-001",
-        "ASK-002"
+        "ASK-002",
+        "ASK-003"
       ]
     },
     {
@@ -62,9 +63,10 @@
       "/",
       "/health",
       "/signin",
-      "/stop/*"
+      "/stop/*",
+      "/api/doorplate/jobs"
     ],
-    "notes": "Native owner sessions guard /app; unknown paths return real 404s; development and demo mail is suppressed."
+    "notes": "Native owner sessions guard /app; /api/doorplate/jobs takes only bodies signed by the connected job tool; unknown paths return real 404s; development and demo mail is suppressed."
   },
   "extensionPoints": {
     "contributions": [],

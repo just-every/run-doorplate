@@ -44,7 +44,7 @@ export function checkHours(value: Hours, key = 'hours'): Hours {
   return kept
 }
 
-function checked(field: Field, value: unknown): Value {
+export function checked(field: Field, value: unknown): Value {
   if (field === 'hours') return checkHours(value as Hours)
   if (field === 'website') return webAddress(value, field)
   if (field === 'services') return (value as string[]).map(item => item.trim())

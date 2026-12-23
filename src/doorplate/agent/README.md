@@ -19,7 +19,7 @@ Call `doorplate.workspace.read`. It returns what to do next, with the tool for e
 
 ## Requests
 
-1. Record every finished job with `doorplate.job.record`. Leave nobody out because they may be unhappy. To correct a job, give its `ref`, `finished_on` and what changes. The rest stays.
+1. Read `job_tool` in `doorplate.connection.read`. If it is `connected`, finished jobs arrive and are prepared by themselves, so record only the ones that did not. If not, offer the owner its `owner_steps` once and record every finished job with `doorplate.job.record`. Ask the owner whether the job tool sends review messages itself, because only one of the two may ask. Leave nobody out because they may be unhappy. To correct a job, give its `ref`, `finished_on` and what changes. The rest stays.
 2. Prepare the request with `doorplate.request.prepare`. If the site forbids asking, or there is no note about it, the call is refused. Read the site's own page and save a note with `doorplate.rules.save`. If the answer holds `review_url_advice`, open the link and check that it leads straight to the site. If it holds `site_rule_advice`, nobody has read the site's page yet.
 3. Right before sending, call `doorplate.request.read`. Send only if `may_send` is true. Send the words unchanged with whatever sends the company's mail, or have the owner give them to the customer. Doorplate sends nothing.
 4. Record the outcome with `doorplate.request.record` and its proof, such as the message id. Until it has left or the customer has it, record nothing.

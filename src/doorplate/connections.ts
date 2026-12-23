@@ -16,12 +16,14 @@ export interface ListingConnection {
   postReply(site_ref: string, text: string): Promise<{ text: string; posted_at: string }>
 }
 
+/** A second sender is the one thing Doorplate cannot see. */
+export const askFromOnePlace = 'Switch off review messages in the job tool itself, or a customer is asked twice.'
 /** What the owner does to let finished jobs arrive by themselves. */
-const jobToolSteps = ['Open Requests in the app and choose Connect the job tool. It shows an address and a signing secret, once.', 'Enter both in the job tool, where it asks for the review tool. In Glove: More, Team, Connected tools.']
+const jobToolSteps = ['Open Requests in the app and choose Connect the job tool. It shows an address and a signing secret, once.', 'Enter both in the job tool, where it asks for the review tool. In Glove: More, Team, Connected tools.', askFromOnePlace]
 
 export async function readConnections(ctx: Context) {
   const tool = await jobTool(ctx)
-  return { job_tool: tool ? { state: 'connected', ...tool, does: 'Each finished job is recorded by itself and its request is prepared. Read it with doorplate.request.list {"state":"to_send"}, then send it and record the proof.' }
+  return { job_tool: tool ? { state: 'connected', ...tool, does: 'Each finished job is recorded by itself and its request is prepared, so do not record it again. Find it with doorplate.request.list {"state":"to_send"}, then send it and record the proof.', ask_the_owner: `Does the job tool send review messages too? ${askFromOnePlace}` }
     : { state: 'not_connected', works_without: 'Record each finished job with doorplate.job.record.', owner_steps: jobToolSteps }, connections: [{
     site: 'google', name: 'Google Business Profile', state: 'not_connected',
     works_without: 'Everything. Paste what the profile shows, or import a saved reviews list with doorplate.review.import and format google_json.',

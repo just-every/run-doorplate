@@ -35,12 +35,13 @@ The primary journey: The company's agent records the confirmed facts, reads each
 
 #### FACT-001 — Keep one record of the business facts
 
-**Requirement.** Keep one current value for each of name, category, address, service area, phone, website, hours, services and links. Each version holds its source, who confirmed it and when. A fact the company does not publish differs from a fact nobody has recorded. Earlier versions remain readable.
+**Requirement.** Keep one current value for each of name, category, address, service area, phone, website, hours, services and links. Each version holds its source, who confirmed it and when. A fact the company does not publish differs from a fact nobody has recorded. Earlier versions remain readable. What set-up was told about the company is on record from the first start, not confirmed, and replaces nothing.
 
 **Acceptance.**
 
 1. Record a phone number confirmed by the owner, then a corrected one. The current record shows the second with its source, person and time. The first stays in the history.
 2. Mark the address as not published. The record says so, and a listing that shows an address is reported as a difference.
+3. Set up with the name and phone of a company, then start. Both are on record as not confirmed. Correct one, then start again. The correction stays.
 
 #### LIST-001 — Record a listing as it was read
 
@@ -95,13 +96,15 @@ The primary journey: The company's agent records the confirmed facts, reads each
 
 #### ASK-003 — Finished jobs arrive by themselves
 
-**Requirement.** The owner connects the tool that holds the company's jobs with an address and a signing secret shown once. Each finished job it reports is recorded once and its request is prepared under the same rules as any other. A customer who wants no messages there is opted out here. A finished job that is undone before its request went out may no longer be asked about. An open problem is no reason to leave a customer out.
+**Requirement.** The owner connects the tool that holds the company's jobs with an address and a signing secret shown once. Each finished job it reports is recorded once and its request is prepared under the same rules as any other. A customer who wants no messages there is opted out here, whatever comes first and under whatever address a later job arrives. A person who was erased does not come back with name or contact. What a person decided about a job is not undone by a later report. A finished job that is undone before its request went out may no longer be asked about. An open problem is no reason to leave a customer out.
 
 **Acceptance.**
 
 1. Report a finished job twice. One job and one prepared request exist. The same event with other content is refused.
 2. Report a job with a wrong or outdated signature, or after the owner made a new secret. It is refused and nothing is recorded.
 3. Report a customer who wants no messages, then a job that is undone. Neither request may be sent.
+4. Report that a customer wants no messages, then their first job, then another with a new address. Neither is asked.
+5. Report two jobs of one customer at the same moment. Both are on record and one request exists.
 
 ### Core · Reviews and answers
 
@@ -200,7 +203,7 @@ No field outcomes are claimed. Every example uses invented companies.
 |---|---|---|---|
 | Facts | Keep one confirmed record of your business facts. | FACT-001 | `src/doorplate/facts.ts` |
 | Listings | See where each listing is wrong, costliest first, with the exact correction. | LIST-001, LIST-002 | `src/doorplate/listings.ts`, `src/doorplate/compare.ts` |
-| Requests | Ask every customer once, in the same honest words, with an opt-out that is final. | RULE-001, ASK-001, ASK-002 | `src/doorplate/requests.ts`, `src/doorplate/people.ts` |
+| Requests | Ask every customer once, in the same honest words, with an opt-out that is final. | RULE-001, ASK-001, ASK-002, ASK-003 | `src/doorplate/requests.ts`, `src/doorplate/people.ts`, `src/doorplate/job-events.ts` |
 | Reviews | Collect each review once and answer it with your approval. | REVIEW-001, REPLY-001 | `src/doorplate/reviews.ts`, `src/doorplate/replies.ts` |
 | Numbers | See rating, number, answer time and enquiries by site and month. | NUM-001 | `src/doorplate/numbers.ts` |
 

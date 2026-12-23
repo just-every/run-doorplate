@@ -1,0 +1,12 @@
+{
+  "opens": "the business facts at /app/facts, not confirmed yet",
+  "takes": {
+    "name": { "label": "company name", "optional": true },
+    "phone": { "label": "public phone", "optional": true },
+    "website": { "label": "website", "optional": true },
+    "hours": { "label": "weekly hours", "optional": true },
+    "offers": { "label": "services", "optional": true },
+    "category": { "label": "category, such as Chimney sweep", "optional": true },
+    "serviceArea": { "label": "towns or postcodes it works in, separated by commas", "optional": true }
+  }
+}

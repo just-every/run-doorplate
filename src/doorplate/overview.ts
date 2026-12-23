@@ -1,4 +1,6 @@
+import branding from '../branding.json' with { type: 'json' }
 import type { Context, Input } from './model.ts'
+import { setupHints } from './first-run.ts'
 import { companyName, currentFacts, fields, type Field } from './facts.ts'
 import { compare } from './compare.ts'
 import { jobTool } from './job-tool.ts'
@@ -16,7 +18,7 @@ export async function overview(ctx: Context) {
   const [facts, all, compared, jobs, reviews, enquiries, zone, tool] = await Promise.all([
     currentFacts(ctx), listings(ctx), compare(ctx), jobLines(ctx), reviewLines(ctx), latestEnquiries(ctx), companyZone(ctx.db), jobTool(ctx)])
   const missing = fields.filter(field => !facts[field]), unconfirmed = fields.filter(field => facts[field] && !facts[field]!.confirmed_by)
-  const steps: Step[] = []
+  const steps: Step[] = [], hints = setupHints(branding)
   const add = (test: unknown, step: Step) => { if (test) steps.push(step) }
   const jobsIn = (state: string) => jobs.filter(job => job.state === state), reviewsIn = (state: string) => reviews.filter(review => review.state === state)
   const plural = (count: number, one: string, many = one + 's') => `${count} ${count === 1 ? one : many}`
@@ -29,7 +31,8 @@ export async function overview(ctx: Context) {
   add(top, { do: `Correct ${plural(open, 'difference')}, first the ${top?.field === 'listing' ? 'missing listing' : top?.field.replace('_', ' ')} on ${top?.site_name}`, why: top?.why ?? '', tool: 'doorplate.listing.compare {}', app: '/app/listings', count: open })
   add(vital.length, { do: `Record the ${vital.join(', ')} of the company`, why: 'A listing can only be checked against facts on record.', tool: 'doorplate.fact.save', app: '/app/facts' })
   add(unconfirmed.length, { do: `Ask the owner to confirm: ${unconfirmed.map(field => field.replace('_', ' ')).join(', ')}`, why: 'Nobody who speaks for the company has confirmed this.', tool: 'doorplate.fact.save', app: '/app/facts' })
-  add(!zone, { do: 'Ask the owner where the company works and record its time zone', why: 'Without it a follow-up names no date, and the other dates are UTC days.', tool: 'doorplate.fact.save', app: '/app/facts' })
+  add(hints.address && missing.includes('address'), { do: 'Ask the owner whether the company publishes its address, then record it or name it in not_published', why: 'Set-up was given an address. It may be a private one, so it is not a fact yet.', tool: 'doorplate.fact.save', app: '/app/facts' })
+  add(!zone, { do: `Ask the owner where the company works and record its time zone${hints.zone ? `. Set-up has ${hints.zone}, which may only be the zone of the computer it ran on` : ''}`, why: 'Without it a follow-up names no date, and the other dates are UTC days.', tool: 'doorplate.fact.save', app: '/app/facts' })
   add(!all.length,{ do: 'Find the company on the sites its buyers use and save each listing', why: 'No listing is on record, so nothing can be compared.', tool: 'doorplate.listing.save', app: '/app/listings' })
   add(compared.unread.length, { do: `Read ${plural(compared.unread.length, 'listing')} and record what each says`, why: 'Never read, or read too long ago to rely on.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: compared.unread.length })
   const waiting = compared.differences.filter(row => row.state === 'submitted').length

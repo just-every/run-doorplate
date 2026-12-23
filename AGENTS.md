@@ -36,6 +36,8 @@ Use the [archive and restore procedure](OPERATIONS.md) with the latest journal a
 `compare.ts`, `corrections.ts`, `requests.ts`, `people.ts`, `reviews.ts`, `replies.ts`, `numbers.ts`. `commands.ts` names
 every command once. The agent door (`agent/`) and the pages (`app/`) call the same commands with the same schemas, so
 change a rule in the command and never in one of its callers. `connections.ts` is the seam for a provider.
+`job-tool.ts` takes the signed calls of the job tool and `job-events.ts` decides what each one means. `first-run.ts` puts
+what `rer setup --answers` was told into the facts.
 
 Keep these true in every change:
 

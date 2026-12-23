@@ -13,6 +13,15 @@ pnpm exec rer dev
 
 Open the private `RER_OPEN` address on that computer. Development suppresses email. Keep this address, configuration and exports private. Stop with `pnpm exec rer dev --stop`. For a deployment use the [operations guide](OPERATIONS.md).
 
+If you already know the company, put it into a private file and run `pnpm exec rer setup --answers FILE` first:
+
+```json
+{ "company": { "name": "Ashby Chimney Sweeps", "timeZone": "Europe/London", "phone": "01632 960144", "website": "https://ashby.example",
+  "hours": { "mon": "08:00-17:00", "sun": "closed" }, "offers": [{ "name": "Sweep one flue" }], "category": "Chimney sweep", "serviceArea": "Ashby, Moira" } }
+```
+
+These become the first business facts, marked as not confirmed. The owner still confirms them, the time zone and whether the address is public. A fact that is already on record stays.
+
 ## What it does
 
 1. **Facts.** One record of name, phone, address or service area, hours, services and links, with who confirmed each and when.
