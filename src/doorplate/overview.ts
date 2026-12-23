@@ -61,17 +61,17 @@ export async function overview(ctx: Context) {
 }
 
 export async function readWorkspace(ctx: Context, input: Input) {
-  const all = await overview(ctx)
+  const all = await overview(ctx), today = dayOf(all.zone, ctx.now)
   const count = <T extends { state: string }>(rows: T[]) => rows.reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.state]: (sum[row.state] ?? 0) + 1 }), {})
   return {
-    company: companyName(all.facts) ?? null, today: dayOf(all.zone, ctx.now), time_zone: all.zone,
+    company: companyName(all.facts) ?? null, today, time_zone: all.zone,
     ...(all.zone ? {} : { time_zone_note: `today is the UTC day. ${noZone}` }),
     next: all.steps.map(({ do: action, why, tool, app }) => ({ do: action, why, ...(tool ? { tool } : { who: 'A signed-in person' }), app: ctx.origin + app })),
     facts: { on_record: fields.filter(field => all.facts[field]), unknown: all.missing, unconfirmed: all.unconfirmed },
     listings: all.listings.map(row => ({ listing_id: row.id, site: row.site, state: row.state, url: row.url, ownership: row.ownership,
       open_differences: all.compared.differences.filter(item => item.listing_id === row.id && item.state !== 'submitted').length })),
     jobs: count(all.jobs), reviews: count(all.reviews),
-    ...(input.since === undefined ? { report: `For the owner's weekly message, read the public pages, record what they show, then call doorplate.workspace.read {"since":"${daysAfter(ctx.now, -7)}"}, or better give the time of the last message.` }
+    ...(input.since === undefined ? { report: `For the owner's weekly message, read the public pages, record what they show, then call doorplate.workspace.read {"since":"${daysAfter(today, -7).slice(0, 10)}"}, or better give the time of the last message.` }
       : { came_since: await period(ctx, input.since, all.zone, all.listings, all.reviews) }),
     not_connected: [...(all.tool ? [] : ['Job tool']), 'Google Business Profile'],
   }
