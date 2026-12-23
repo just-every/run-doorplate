@@ -45,8 +45,10 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   const bindings = runtimeBindings(env)
   if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
   const relay = relayStops(bindings), people = operatorAuthPeople({ db: bindings.DB, allowList: authConfig(bindings).allowList, session: request => operatorAuth(bindings).getSession(request) })
+  // With settings that reach no relay nothing can be asked, so requests wait and agents carry the stops.
+  const carries = !!relay && !!bindings.MAIL_API_KEY && /^https:\/\/[^/]+\/api\/managed-mail\/send$/.test(bindings.MAIL_RELAY_URL ?? '')
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
-    people, ...agentRegistry(people.person, relay), capabilities, prompts, answers, instructions: `${instructions} ${STOP_ROUND(seed, relay !== undefined)}`,
+    people, ...agentRegistry(people.person, relay), capabilities, prompts, answers, instructions: `${instructions} ${STOP_ROUND(seed, carries)}`,
   }).handle(request)
 }
