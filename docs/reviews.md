@@ -14,4 +14,8 @@ Draft an answer or let your agent draft it. A person approves the exact words in
 
 ## New reviews
 
-New reviews stand first on the overview and beside **Reviews** in the menu until they are answered or closed. Doorplate sends no notice by mail in this version.
+New reviews stand first on the overview and beside **Reviews** in the menu until they are answered or closed. Reviews that were on the page when you first recorded it stand further down, because they are not news. Doorplate sends no notice by mail in this version.
+
+## A message every week
+
+Ask your agent to tell you on a fixed day what came. It reads your public pages, records what they show and asks Doorplate what is new since the last time: the reviews that came, the rating and number before and now, the jobs, the requests that went out and who said no. A page nobody read that week is unknown, not zero.

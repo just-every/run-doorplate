@@ -33,7 +33,7 @@ const rating = { type: 'number', minimum: 0, maximum: 10, description: 'The aver
 const reviewCount = { type: 'integer', minimum: 0, maximum: 10_000_000, description: 'The number of reviews the page shows.' }
 
 export const schemas: Record<CommandName, JsonSchemaObject> = {
-  'workspace.read': closed([], {}),
+  'workspace.read': closed([], { since: dayOrMoment('For a report: also give what came and what was done since then, such as the day of the last report.') }),
   'rules.read': closed([], { site }),
   'rules.save': closed(['site', 'asking', 'note', 'quote', 'source_url', 'read_at'], {
     site, asking: { enum: ['allowed', 'forbidden', 'no_rule_found', 'unclear'], description: 'May a business ask its customers for a review on this site? no_rule_found: you searched the site\'s rules and they say nothing.' },
@@ -61,7 +61,7 @@ export const schemas: Record<CommandName, JsonSchemaObject> = {
     kind: { enum: ['finished_job', 'good_moment'], description: 'A finished job, or a moment such as a solved support case or a renewal.' }, finished_on: dayOrMoment('The day it finished or happened.'),
     what: text(500, 'What was done. Not a guess at how the customer felt.'), name: line(120, 'How to address the customer.'), email: { type: 'string', format: 'email', maxLength: 320 }, phone: line(60),
     another_job: { const: true, description: 'Only when the same customer really had a second job on the same day.' } }),
-  'job.skip': closed(['reason'], { job_id: id('job'), ref: line(120), reason: { enum: ['no_contact', 'no_site_allows_asking', 'job_cancelled', 'not_a_customer', 'too_long_ago', 'asked_for_another_job'] } }),
+  'job.skip': closed(['reason'], { job_id: id('job'), ref: line(120), reason: { enum: ['no_contact', 'no_site_allows_asking', 'job_cancelled', 'not_a_customer', 'too_long_ago', 'asked_for_another_job'], description: 'asked_for_another_job: this customer was asked already, about another job or by another tool such as the job tool.' } }),
   'request.list': closed([], { state: { enum: ['not_asked', 'to_send', 'waiting', 'follow_up_due', 'finished', 'reviewed', 'skipped', 'opted_out', 'erased'] }, limit: limit(500) }),
   'request.prepare': closed([], { job_id: id('job'), ref: line(120, 'The company\'s own number for the job.'), site: line(80, 'Which site to ask for. Needed only when several allow asking.'), listing_id: id('listing'),
     personal_line: line(200, 'Optional. One sentence that names the work. No praise, reward, link or hint at what to write.'), follow_up: { const: true, description: 'Prepare the one follow-up.' } }),

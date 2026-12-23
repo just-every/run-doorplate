@@ -3,7 +3,7 @@ import { companyName, currentFacts } from './facts.ts'
 import { type Listing, linkAdvice, listings, requireListing } from './listings.ts'
 import { type Marks, carryOptout, marks, optedOut } from './people.ts'
 import { checkPersonalLine, siteNote } from './rules.ts'
-import { siteOf } from './sites.ts'
+import { nameForCustomers, siteOf } from './sites.ts'
 import { write } from './write.ts'
 import { companyZone, dayOf, dayText, noZone, spokenDay } from './zone.ts'
 
@@ -176,11 +176,19 @@ export async function prepareRequest(ctx: Context, input: Input) {
     next: 'Nothing has been sent. Read the text and the address with doorplate.request.read, send it unchanged with whatever sends the company\'s mail or hand it to the owner, then record what happened with doorplate.request.record.' }
 }
 
-/** Requests to the same customer about other jobs. Whoever sends has to see them, also when the request was prepared by itself. */
+/** Jobs the job tool sent that had finished before it was connected. It may have asked these customers itself. */
+export const beforeConnection = async (ctx: Pick<Context, 'db'>) => new Set((await ctx.db.prepare(`SELECT DISTINCT e.job_id FROM doorplate_job_events e JOIN doorplate_job_tool t
+  WHERE e.type='job.finished' AND e.job_id IS NOT NULL AND e.occurred_at<t.connected_at AND e.received_at>=t.connected_at`).all<{ job_id: string }>()).results.map(row => row.job_id))
+
+/** What suggests that this customer was asked already. Whoever sends has to see it, also when the request was prepared by itself. */
 async function askedBefore(ctx: Context, job: Job) {
   const { results } = await ctx.db.prepare(`SELECT j.ref, r.outcome_at AS asked_at FROM doorplate_requests r JOIN doorplate_jobs j ON j.id=r.job_id
     WHERE j.id<>? AND (j.email_mark=? OR j.phone_mark=?) AND r.outcome IN ('sent','handed_over') ORDER BY r.outcome_at DESC LIMIT 5`).bind(job.id, job.email_mark, job.phone_mark).all()
-  return results.length ? { asked_for_other_jobs: results, advice: 'This customer was asked about other jobs. If another request would not be welcome, call doorplate.job.skip with reason asked_for_another_job.' } : {}
+  const early = (await beforeConnection(ctx)).has(job.id), advice = [
+    results.length ? 'This customer was asked about other jobs. If another request would not be welcome, call doorplate.job.skip with reason asked_for_another_job.' : '',
+    early ? 'This job finished before the job tool was connected. Ask the owner whether the job tool sent review messages then. If it did, this customer was asked already: do not send this, and call doorplate.job.skip with reason asked_for_another_job.' : '',
+  ].filter(Boolean).join(' ')
+  return { ...(results.length ? { asked_for_other_jobs: results } : {}), ...(early ? { finished_before_connection: true } : {}), ...(advice ? { advice } : {}) }
 }
 
 const unnamedDay = `The follow-up names no date for the first request. ${noZone} Then read the request again.`
@@ -233,7 +241,7 @@ export async function readRequest(ctx: Context, input: Input) {
   const url = linkOf(request, listing), review_url_advice = linkAdvice(listing, url)
   return { ...brief(request, job), site: listing.site, site_name: listing.site_name, may_send: !reason, ...(reason ? { reason } : {}), ...(review_url_advice ? { review_url_advice } : {}),
     to: stopped ? null : { name: job.name, email: job.email, phone: job.phone },
-    ...(company && !stopped ? wording({ company, site: listing.site_name, name: job.name, line: request.personal_line, url, stop, step: request.step,
+    ...(company && !stopped ? wording({ company, site: nameForCustomers(listing.site, listing.site_name), name: job.name, line: request.personal_line, url, stop, step: request.step,
       asked_on: zone && sentFirst ? spokenDay(zone, sentFirst) : null }) : {}),
     ...(request.step === 2 && !zone && !stopped ? { date_advice: unnamedDay } : {}), ...(reason || request.step === 2 ? {} : await askedBefore(ctx, job)),
     prepared_at: request.prepared_at, prepared_by: request.prepared_by, outcome_by: request.outcome_by, evidence: request.evidence, sent_after_optout: request.after_optout === 1,
@@ -254,6 +262,7 @@ export async function recordRequest(ctx: Context, input: Input) {
     .bind(outcome, at, text(input, 'by'), text(input, 'evidence'), late, linkOf(request, await requireListing(ctx, request.listing_id, false)), request.id, request.outcome))
   if (!changed) throw new Invalid('This request changed at the same moment.', 'conflict')
   return { ...brief({ ...request, outcome, outcome_at: at }, job),
+    ...(outcome === 'not_sent' ? { next: 'The job still counts as one to ask about. If this customer should not be asked, say why with doorplate.job.skip.' } : {}),
     ...(late ? { warning: 'This went out after the person had opted out. Tell the owner and find out why.' } : {}),
     ...(outcome !== 'not_sent' && request.step === 1 ? { follow_up_from: daysAfter(at, followUpAfter) } : {}) }
 }

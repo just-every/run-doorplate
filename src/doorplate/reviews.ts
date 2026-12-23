@@ -177,8 +177,8 @@ export function reviewState(review: Review, draft?: Draft): ReviewState {
 
 export async function reviewLines(ctx: Pick<Context, 'db'>) {
   const [reviews, drafts] = await Promise.all([
-    ctx.db.prepare(`SELECT r.*, l.site, l.site_name, j.ref AS job_ref FROM doorplate_reviews r JOIN doorplate_listings l ON l.id=r.listing_id LEFT JOIN doorplate_jobs j ON j.id=r.job_id
-      ORDER BY coalesce(r.posted_at, r.first_seen_at) DESC, r.id LIMIT 5000`).all<Review & { site: string; site_name: string; job_ref: string | null }>(),
+    ctx.db.prepare(`SELECT r.*, l.site, l.site_name, j.ref AS job_ref, r.first_seen_at<=(SELECT min(read_at) FROM doorplate_readings WHERE listing_id=r.listing_id AND kind='reviews') AS at_first_look FROM doorplate_reviews r JOIN doorplate_listings l ON l.id=r.listing_id LEFT JOIN doorplate_jobs j ON j.id=r.job_id
+      ORDER BY coalesce(r.posted_at, r.first_seen_at) DESC, r.id LIMIT 5000`).all<Review & { site: string; site_name: string; job_ref: string | null; at_first_look: number | null }>(),
     ctx.db.prepare(`SELECT id AS reply_id, review_id, version, review_version, text, drafted_by, drafted_at, approved_by, approved_at FROM doorplate_replies p
       WHERE version=(SELECT max(version) FROM doorplate_replies WHERE review_id=p.review_id)`).all<Draft & { review_id: string }>(),
   ])
@@ -189,7 +189,7 @@ export async function reviewLines(ctx: Pick<Context, 'db'>) {
       review.live_text ? 'The site already shows another answer. Posting this draft would replace it.' : null
     return { review_id: review.id, state: reviewState(review, last), site: review.site, site_name: review.site_name, listing_id: review.listing_id,
       reviewer: review.reviewer, rating: review.rating, text: review.text, posted_at: review.posted_at, first_seen_at: review.first_seen_at, version: review.version, url: review.url,
-      job_ref: review.job_ref, closed_reason: review.closed_reason,
+      job_ref: review.job_ref, closed_reason: review.closed_reason, at_first_look: review.at_first_look === 1,
       live_reply: review.live_text === null ? null : { text: review.live_text, url: review.live_url, posted_at: review.live_posted_at, seen_at: review.live_seen_at },
       draft, ...(caution ? { caution } : {}) }
   })
@@ -209,7 +209,7 @@ export async function readReviews(ctx: Context, input: Input) {
   const totals: Partial<Record<ReviewState, number>> = {}
   for (const line of lines) totals[line.state] = (totals[line.state] ?? 0) + 1
   return { totals, reviews: wanted.slice(0, Number(input.limit ?? 50)), more: Math.max(0, wanted.length - Number(input.limit ?? 50)),
-    about: 'new: nobody has dealt with it, or it changed after it was answered or closed. draft: an answer waits for a person to approve it. approved: ready to post on the site. answered: seen live. closed: no answer needed.' }
+    about: 'new: nobody has dealt with it, or it changed after it was answered or closed. draft: an answer waits for a person to approve it. approved: ready to post on the site. answered: seen live. closed: no answer needed. at_first_look: it stood on the page when somebody first recorded reviews from there.' }
 }
 
 export async function closeReview(ctx: Context, input: Input) {

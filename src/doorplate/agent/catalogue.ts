@@ -12,7 +12,7 @@ interface Entry { title: string; area: Area; reads?: true; role?: Role; classes:
 
 export const catalogue: Record<CommandName, Entry> = {
   'workspace.read': { title: 'See what needs doing', area: 'workspace', reads: true, classes: [standard], clauses: ['DOORPLATE-AGENT-001'],
-    description: 'Start here. What is on record for the company and what to do next, most useful first, each with the tool to use. Shows no contact details.' },
+    description: 'Start here. What is on record for the company and what to do next, most useful first, each with the tool to use. With since, also what came since that day, for the owner\'s weekly report: reviews, rating and number on each page, jobs, requests sent. Shows no contact details.' },
   'rules.read': { title: 'Read the rules', area: 'rules', reads: true, classes: [standard], clauses: ['RULE-001'],
     description: 'Read this before you prepare a review request. The rules Doorplate never breaks, with the reason for each, and for every site a dated note with its source on whether a business may ask for reviews.' },
   'rules.save': { title: 'Save a site note', area: 'rules', classes: [standard], clauses: ['RULE-001'],

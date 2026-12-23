@@ -23,7 +23,7 @@ const jobToolSteps = ['Open Requests in the app and choose Connect the job tool.
 
 export async function readConnections(ctx: Context) {
   const tool = await jobTool(ctx)
-  return { job_tool: tool ? { state: 'connected', ...tool, does: 'Each finished job is recorded by itself and its request is prepared, so do not record it again. Find it with doorplate.request.list {"state":"to_send"}, then send it and record the proof.', ask_the_owner: `Does the job tool send review messages too? ${askFromOnePlace}` }
+  return { job_tool: tool ? { state: 'connected', ...tool, does: 'Each finished job is recorded by itself and its request is prepared, so do not record it again. Find it with doorplate.request.list {"state":"to_send"}, then send it and record the proof.', ask_the_owner: `Does the job tool send review messages too, or did it before it was connected? ${askFromOnePlace} Customers it already asked are not asked again: mark each such job with doorplate.job.skip, reason asked_for_another_job.` }
     : { state: 'not_connected', works_without: 'Record each finished job with doorplate.job.record.', owner_steps: jobToolSteps }, connections: [{
     site: 'google', name: 'Google Business Profile', state: 'not_connected',
     works_without: 'Everything. Paste what the profile shows, or import a saved reviews list with doorplate.review.import and format google_json.',

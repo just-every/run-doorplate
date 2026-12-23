@@ -50,5 +50,5 @@ export const applyAnswers = ({ contentNameAssumed }: Answers) => async ({ DB }: 
 export function setupHints(branding: { name: string; timeZone?: unknown; contact?: { address?: unknown } }) {
   let zone: string | null = null
   try { zone = typeof branding.timeZone === 'string' ? checkZone(branding.timeZone) : null } catch { /* not a zone to suggest */ }
-  return { zone, address: Boolean(words(branding.contact?.address, 300)) }
+  return { zone, address: words(branding.contact?.address, 300) }
 }

@@ -95,5 +95,8 @@ export function onSite(listing: { site: string; url: string | null }, address: s
 
 export const siteName = (site: string, saved?: string | null) => sites[site]?.name ?? saved ?? site
 
+/** Google Business Profile is the name of the owner's tool. A customer knows the site as Google. */
+export const nameForCustomers = (site: string, saved: string) => site === 'google' ? 'Google' : siteName(site, saved)
+
 export const howToEdit = (site: string) => sites[site]?.how ??
   'The owner signs in to the listing and edits the business details. If nobody has claimed it, look for a claim or suggest an edit link on the page.'

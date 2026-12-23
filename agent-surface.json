@@ -971,7 +971,8 @@
               "not_a_customer",
               "too_long_ago",
               "asked_for_another_job"
-            ]
+            ],
+            "description": "asked_for_another_job: this customer was asked already, about another job or by another tool such as the job tool."
           }
         },
         "required": [
@@ -2231,7 +2232,23 @@
       ],
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "maxLength": 10
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40
+              }
+            ],
+            "description": "For a report: also give what came and what was done since then, such as the day of the last report."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },

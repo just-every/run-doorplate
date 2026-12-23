@@ -209,6 +209,39 @@ test('the job tool gets nobody asked who said no, was erased, was left out by a 
   })
 })
 
+test('the weekly message tells what came, what was there before and what nobody read', async t => {
+  const { connect, send, read, write, listing_id, cookie, get } = await jobTool(t)
+  const { listing: yelp } = await write('listing.save', { site: 'yelp', url: 'https://www.yelp.com/biz/ashby', evidence: 'Found by name.', seen_at: day(20) })
+  const page = (days, copy, reviews, rating, review_count) => write('review.record', { listing_id, read_at: day(days), read_by: 'Agent', copy, reviews, rating, review_count })
+  await page(10, '4.0 stars, 1 review. Lou. Tidy.', [{ reviewer: 'Lou', rating: 4, text: 'Tidy.' }], 4, 1)
+  await connect()
+  assert.equal(await send(finished('e1', 'G-1', 'mara')), 200)
+  assert.equal(await send(finished('e2', 'G-2', 'nell', {}, { occurredAt: new Date().toISOString() })), 200)
+  // The job tool may have asked the customers of its earlier jobs itself.
+  const { jobs } = await read('request.list', {}), of = ref => jobs.find(job => job.ref === ref).requests[0].request_id
+  const early = await read('request.read', { request_id: of('G-1') })
+  assert.deepEqual([early.may_send, early.finished_before_connection, /asked_for_another_job/.test(early.advice)], [true, true, true])
+  assert.match(early.text, /a review of us on Google\?/)
+  assert.match(await (await get('/app/requests?id=' + of('G-1'), { cookie })).text(), /finished before the job tool was connected/)
+  assert.equal((await read('request.read', { request_id: of('G-2') })).finished_before_connection, undefined)
+  assert.match((await read('workspace.read', {})).next.find(step => /prepared request/.test(step.do)).why, /1 of these finished before/)
+  assert.match((await write('request.record', { request_id: of('G-1'), outcome: 'not_sent', at: new Date().toISOString(), by: 'Agent', evidence: 'Asked by the job tool.' })).next, /doorplate\.job\.skip/)
+  await write('job.skip', { ref: 'G-1', reason: 'asked_for_another_job' })
+  await write('request.record', { request_id: of('G-2'), outcome: 'sent', at: new Date().toISOString(), by: 'Mail', evidence: 'Message id 7' })
+  const before = (await read('workspace.read', { since: day(7).slice(0, 10) })).came_since
+  assert.deepEqual([before.reviews_came, before.listings.map(row => row.now)], [[], [null, null]])
+  assert.match(before.listings[0].unknown, /unknown/)
+  await page(0, '3.5 stars, 2 reviews. Nell. Still smokes. Lou. Tidy.', [{ reviewer: 'Nell', rating: 3, text: 'Still smokes.' }, { reviewer: 'Lou', rating: 4, text: 'Tidy.' }], 3.5, 2)
+  const { came_since: week, next } = await read('workspace.read', { since: day(7).slice(0, 10) })
+  assert.deepEqual([week.reviews_came.map(row => [row.reviewer, row.rating]), week.jobs_recorded, week.requests_sent, week.follow_ups_sent], [[['Nell', 3]], 2, 1, 0])
+  const google = week.listings.find(row => row.listing_id === listing_id)
+  assert.deepEqual([google.before.review_count, google.now.review_count, google.before.rating, google.now.rating], [1, 2, 4, 3.5])
+  assert.deepEqual([week.listings.find(row => row.listing_id === yelp.id).now, next.filter(step => /new review|before Doorplate/.test(step.do)).map(step => step.do.match(/\d+ (new )?review/)[0])], [null, ['1 new review', '1 review']])
+  // Asked from the very beginning, a review that stood there at the first look is still not one that came.
+  const all = (await read('workspace.read', { since: day(30) })).came_since
+  assert.deepEqual([all.reviews_came.length, all.older_reviews_recorded], [1, 1])
+})
+
 test('erasing a person leaves nothing that names them, and they are still never asked', async t => {
   const { write, refused, sql, listing_id, env, adopt, tool } = await company(t)
   const job = ref => ({ ref, finished_on: day(3).slice(0, 10), name: 'Jonquil Pereira', email: 'jonquil@example.invalid', phone: '07700 900123', what: 'Swept at 9 Larch Row' })
@@ -309,8 +342,8 @@ test('what set-up was told about the company becomes facts that the owner still 
   const other = await installation(t)
   await start({ content: { name: 'Doorplate' }, contentNameAssumed: true }, other.env)
   assert.equal(other.sql.prepare('SELECT count(*) AS n FROM doorplate_facts').get().n, 0, 'the name of the product is not the name of the company')
-  assert.deepEqual(setupHints({ name: 'Ashby', timeZone: 'Europe/London', contact: { address: 'Mill Lane 3' } }), { zone: 'Europe/London', address: true })
-  assert.deepEqual(setupHints({ name: 'Doorplate' }), { zone: null, address: false })
+  assert.deepEqual(setupHints({ name: 'Ashby', timeZone: 'Europe/London', contact: { address: 'Mill Lane 3' } }), { zone: 'Europe/London', address: 'Mill Lane 3' })
+  assert.deepEqual(setupHints({ name: 'Doorplate' }), { zone: null, address: null })
 })
 
 test('a number nobody recorded is unknown with its reason, and a month that is not over is not compared', async t => {

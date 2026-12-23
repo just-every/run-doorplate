@@ -6,7 +6,7 @@ The owner does this once.
 
 1. Open **Requests** in Doorplate and choose **Connect the job tool**. It shows an address and a signing secret. The secret is shown only then.
 2. Enter both in the job tool, where it asks for the review tool. In Glove that is **More**, **Team**, **Connected tools**.
-3. Switch off review messages in the job tool itself. Doorplate cannot see them, so a customer would be asked twice.
+3. Switch off review messages in the job tool itself. Doorplate cannot see them, so a customer would be asked twice. If they were on before, tell your agent since when. The job tool may send its recent jobs, and those customers were asked already. Doorplate marks each such request until you decide.
 
 Both tools need a public address, so this does not work with a local trial. If you lose the secret, make a new one. The earlier one stops working at once.
 

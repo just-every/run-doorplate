@@ -1,12 +1,13 @@
 import branding from '../branding.json' with { type: 'json' }
-import type { Context, Input } from './model.ts'
+import { type Context, type Input, daysAfter } from './model.ts'
 import { setupHints } from './first-run.ts'
-import { companyName, currentFacts, fields, type Field } from './facts.ts'
-import { compare } from './compare.ts'
+import { companyName, currentFacts, fields, type Field, type Hours, weekdays } from './facts.ts'
+import { compare, day } from './compare.ts'
+import { period } from './period.ts'
 import { jobTool } from './job-tool.ts'
 import { listings } from './listings.ts'
 import { latestEnquiries } from './numbers.ts'
-import { jobLines } from './requests.ts'
+import { beforeConnection, jobLines } from './requests.ts'
 import { reviewLines } from './reviews.ts'
 import { siteName } from './sites.ts'
 import { companyZone, dayOf, noZone } from './zone.ts'
@@ -24,14 +25,15 @@ export async function overview(ctx: Context) {
   const plural = (count: number, one: string, many = one + 's') => `${count} ${count === 1 ? one : many}`
   const vital = missing.filter(field => (['name', 'phone', 'website', 'hours'] as Field[]).includes(field))
 
-  const fresh = reviewsIn('new')
+  const fresh = reviewsIn('new').filter(review => !review.at_first_look || review.version > 1), old = reviewsIn('new').length - fresh.length
+  const spans = facts.hours?.published ? facts.hours.value as Hours : null, noHours = spans ? weekdays.filter(key => !spans[key]).map(key => day[key]) : []
+  add(unconfirmed.length, { do: `Ask the owner to confirm: ${unconfirmed.map(field => field.replace('_', ' ')).join(', ')}${noHours.length ? `. Also ask about the hours on ${noHours.join(', ')}` : ''}`, why: 'Nobody who speaks for the company has confirmed this, and corrections and requests are made from it.', tool: 'doorplate.fact.save', app: '/app/facts' })
   add(fresh.length, { do: `Read ${plural(fresh.length, 'new review')} and draft an answer, or close it if none is needed`, why: 'Buyers read the newest reviews and how the company answers. A review that changed after its answer counts as new.', tool: 'doorplate.review.read {"state":"new"}', app: '/app/reviews', count: fresh.length })
   const top = compared.differences.find(row => row.state !== 'submitted')
   const open = compared.differences.filter(row => row.state !== 'submitted').length
   add(top, { do: `Correct ${plural(open, 'difference')}, first the ${top?.field === 'listing' ? 'missing listing' : top?.field.replace('_', ' ')} on ${top?.site_name}`, why: top?.why ?? '', tool: 'doorplate.listing.compare {}', app: '/app/listings', count: open })
   add(vital.length, { do: `Record the ${vital.join(', ')} of the company`, why: 'A listing can only be checked against facts on record.', tool: 'doorplate.fact.save', app: '/app/facts' })
-  add(unconfirmed.length, { do: `Ask the owner to confirm: ${unconfirmed.map(field => field.replace('_', ' ')).join(', ')}`, why: 'Nobody who speaks for the company has confirmed this.', tool: 'doorplate.fact.save', app: '/app/facts' })
-  add(hints.address && missing.includes('address'), { do: 'Ask the owner whether the company publishes its address, then record it or name it in not_published', why: 'Set-up was given an address. It may be a private one, so it is not a fact yet.', tool: 'doorplate.fact.save', app: '/app/facts' })
+  add(hints.address && missing.includes('address'), { do: `Ask the owner whether the company publishes its address (${hints.address}), then record it or name it in not_published`, why: 'Set-up was given this address. It may be a private one, so it is not a fact yet.', tool: 'doorplate.fact.save', app: '/app/facts' })
   add(!zone, { do: `Ask the owner where the company works and record its time zone${hints.zone ? `. Set-up has ${hints.zone}, which may only be the zone of the computer it ran on` : ''}`, why: 'Without it a follow-up names no date, and the other dates are UTC days.', tool: 'doorplate.fact.save', app: '/app/facts' })
   add(!all.length,{ do: 'Find the company on the sites its buyers use and save each listing', why: 'No listing is on record, so nothing can be compared.', tool: 'doorplate.listing.save', app: '/app/listings' })
   add(compared.unread.length, { do: `Read ${plural(compared.unread.length, 'listing')} and record what each says`, why: 'Never read, or read too long ago to rely on.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: compared.unread.length })
@@ -39,10 +41,12 @@ export async function overview(ctx: Context) {
   add(waiting, { do: `Read the pages with ${plural(waiting, 'submitted correction')} again`, why: 'Only a later reading shows that a correction is live.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: waiting })
   add(reviewsIn('approved').length, { do: `Post ${plural(reviewsIn('approved').length, 'approved reply', 'approved replies')} and record ${reviewsIn('approved').length === 1 ? 'it' : 'them'} live`, why: 'An approved reply is not on the site until someone posts it.', tool: 'doorplate.reply.record_live', app: '/app/reviews', count: reviewsIn('approved').length })
   add(reviewsIn('draft').length, { do: `A person has to approve ${plural(reviewsIn('draft').length, 'drafted reply', 'drafted replies')}`, why: 'No reply is posted without a person\'s approval.', tool: '', app: '/app/reviews', count: reviewsIn('draft').length })
-  add(jobsIn('to_send').length, { do: `Send or hand over ${plural(jobsIn('to_send').length, 'prepared request')} and record what happened`, why: 'Prepared is not sent.', tool: 'doorplate.request.list {"state":"to_send"}', app: '/app/requests', count: jobsIn('to_send').length })
+  const early = await beforeConnection(ctx), earlier = jobsIn('to_send').filter(job => early.has(job.job_id)).length
+  add(jobsIn('to_send').length, { do: `Send or hand over ${plural(jobsIn('to_send').length, 'prepared request')} and record what happened`, why: `Prepared is not sent.${earlier ? ` ${earlier} of these finished before the job tool was connected. Ask the owner first whether the job tool asked those customers itself.` : ''}`, tool: 'doorplate.request.list {"state":"to_send"}', app: '/app/requests', count: jobsIn('to_send').length })
   add(jobsIn('not_asked').length, { do: `Ask about ${plural(jobsIn('not_asked').length, 'job')} not asked yet`, why: 'Every customer is asked, whatever they may think.', tool: 'doorplate.request.list {"state":"not_asked"}', app: '/app/requests', count: jobsIn('not_asked').length })
-  add(jobsIn('follow_up_due').length, { do: `Prepare the one follow-up for ${plural(jobsIn('follow_up_due').length, 'job')}, if no review came`, why: 'Look for a review by this customer first.', tool: 'doorplate.request.list {"state":"follow_up_due"}', app: '/app/requests', count: jobsIn('follow_up_due').length })
+  add(jobsIn('follow_up_due').length, { do: `Prepare the one follow-up for ${plural(jobsIn('follow_up_due').length, 'job')}, if no review came`, why: 'Look for a review by this customer first. A follow-up is allowed, not required, so leave it if the owner wants none.', tool: 'doorplate.request.list {"state":"follow_up_due"}', app: '/app/requests', count: jobsIn('follow_up_due').length })
   add(!jobs.length && !tool, { do: 'Ask the owner to connect the tool that holds the company\'s jobs, or record each finished job by hand', why: 'Connected, every finished job arrives by itself and its request is prepared.', tool: 'doorplate.connection.read {}', app: '/app/requests' })
+  add(old, { do: `Look through ${plural(old, 'review')} that ${old === 1 ? 'was' : 'were'} there before Doorplate, and answer or close ${old === 1 ? 'it' : 'each'}`, why: 'They are not news. An answer still helps buyers who read them.', tool: 'doorplate.review.read {"state":"new"}', app: '/app/reviews', count: old })
   const last = new Date(Date.UTC(Number(ctx.now.slice(0, 4)), Number(ctx.now.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7)
   const uncounted = [...new Set(all.filter(row => row.state === 'found').map(row => row.site))].filter(site => (enquiries[site]?.month ?? '') < last)
   add(uncounted.length, { do: `Record the enquiries of ${last} from ${uncounted.map(site => siteName(site, all.find(row => row.site === site)?.site_name)).join(', ')}, if the owner knows them`, why: 'Without a number nobody can say what a listing brings in.', tool: 'doorplate.enquiry.record', app: '/app/numbers' })
@@ -54,7 +58,7 @@ export async function overview(ctx: Context) {
   return { facts, missing, unconfirmed, listings: all, compared, jobs, reviews, steps, zone, tool }
 }
 
-export async function readWorkspace(ctx: Context, _input: Input) {
+export async function readWorkspace(ctx: Context, input: Input) {
   const all = await overview(ctx)
   const count = <T extends { state: string }>(rows: T[]) => rows.reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.state]: (sum[row.state] ?? 0) + 1 }), {})
   return {
@@ -65,6 +69,8 @@ export async function readWorkspace(ctx: Context, _input: Input) {
     listings: all.listings.map(row => ({ listing_id: row.id, site: row.site, state: row.state, url: row.url, ownership: row.ownership,
       open_differences: all.compared.differences.filter(item => item.listing_id === row.id && item.state !== 'submitted').length })),
     jobs: count(all.jobs), reviews: count(all.reviews),
+    ...(input.since === undefined ? { report: `For the owner's weekly message, read the public pages, record what they show, then call doorplate.workspace.read {"since":"${dayOf(all.zone, daysAfter(ctx.now, -7))}"} or give the day of the last message.` }
+      : { came_since: await period(ctx, input.since, all.zone, all.listings, all.reviews) }),
     not_connected: [...(all.tool ? [] : ['Job tool']), 'Google Business Profile'],
   }
 }

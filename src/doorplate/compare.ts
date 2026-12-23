@@ -38,6 +38,8 @@ function same(field: Field, listing: Value, right: Value): boolean {
   if (field === 'website') return link(listing as string) === link(right as string)
   if (field === 'address') return place(listing as string) === place(right as string)
   if (field === 'service_area') return parts(listing as string) === parts(right as string)
+  // Sites name their categories themselves, often in the plural.
+  if (field === 'category') return squash(listing as string).replace(/s$/, '') === squash(right as string).replace(/s$/, '')
   return squash(listing as string) === squash(right as string)
 }
 
