@@ -32,7 +32,7 @@ const html = (body: string, status = 200) => new Response(body, { status, header
 function erasedPage(brand: string, done: Awaited<ReturnType<typeof erasePerson>>) {
   const count = (number: number, one: string) => `${number} ${one}${number === 1 ? '' : 's'}`
   return outcome(brand, 'Erased', `<p role="status">${count(done.erased_jobs, 'job')}, ${count(done.erased_reviews, 'review')}, ${count(done.copies_cleaned, 'saved copy').replace('copys', 'copies')} and ${count(done.held_calls_closed, 'waiting call')} no longer name this person.</p>
-<p class="soft">${e(done.kept)}</p><p class="soft">${e(done.outside)}</p>
+<p class="soft">${e(done.kept)}</p><p class="soft">${e(done.outside)}</p>${done.their_stop ? `<p>They had told you to write no letters at all, and Doorplate cannot tell whether your other tools heard it. Unless that is done, record it in each of them.</p>` : ''}
 ${done.perhaps_theirs ? `<h2>Are these theirs too?</h2><p>These reviews carry a like name and are on no job, so they were left. Erase each one that is theirs.</p><ul>${done.perhaps_theirs.map((id, at) => `<li><a href="/app/reviews#${id}">Review ${at + 1}</a></li>`).join('')}</ul>` : ''}
 <p><a href="/app/requests">Back to requests</a></p>`)
 }

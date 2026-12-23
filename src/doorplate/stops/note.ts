@@ -8,6 +8,8 @@ export interface Note {
   /** Where they told the company not to write to them. Null when they only want no messages about reviews. */
   said_to: string | null
   at: string
+  /** When this installation heard of it again. The address is kept from then on. */
+  heard?: string
   /** The address in its one spelling, on the mark of that address. Kept as long as the contact of a job. */
   email?: string
   /** On the mark of a number: the address of the same person is on record beside it. */

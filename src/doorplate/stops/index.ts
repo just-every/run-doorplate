@@ -1,8 +1,8 @@
 // Stops go both ways between the tools of one company: through its mail relay where it has one, or carried by an agent.
-import { type Context, type Input, sha256 } from '../model.ts'
+import { type Context, type Input, erased, sha256 } from '../model.ts'
 import { emailMark, salt } from '../people.ts'
-import { type RelayProblem, type Stop, readStops, stopAddress, stopTime, STOPS_AT_ONCE } from './company-stops.ts'
-import { apart, asNote, linkUsed, noteOf, part, ways } from './note.ts'
+import { type RelayProblem, type Stop, readStops, relayStops, stopAddress, stopTime, STOPS_AT_ONCE } from './company-stops.ts'
+import { apart, asNote, erasedEarlier, linkUsed, noteOf, part, ways } from './note.ts'
 import { type Said, optOut } from './record.ts'
 
 type Row = { mark: string; reason: 'opted_out'; evidence: string; said_at: string; recorded_at: string; n: number; email: string }
@@ -13,9 +13,9 @@ const said = `SELECT o.mark, o.reason, o.evidence, o.said_at, o.recorded_at, COA
   FROM doorplate_optouts o WHERE o.reason='opted_out' AND o.evidence NOT IN (${apart})`
 const order = 'ORDER BY n, recorded_at, mark'
 const newest = 'ORDER BY n DESC, recorded_at DESC, mark DESC LIMIT 1'
-/** A mark alone names nobody. The number of a person whose address is on record beside it does not count again. */
-const unknown = `SELECT COUNT(*) AS n FROM doorplate_optouts o WHERE o.evidence<>'${linkUsed}' AND ${part('with_email')} IS NULL
-  AND (o.reason='erased' OR o.evidence IN (${apart}) OR ${address} IS NULL)
+/** A mark alone names nobody. The number of a person whose address is on record beside it does not count again, and who was erased without a stop never said one. */
+const unknown = `SELECT COUNT(*) AS n FROM doorplate_optouts o WHERE o.reason='opted_out' AND o.evidence NOT IN ('${linkUsed}','${erasedEarlier}') AND ${part('with_email')} IS NULL
+  AND (o.evidence='${erased}' OR ${address} IS NULL)
   AND NOT EXISTS (SELECT 1 FROM doorplate_jobs j JOIN doorplate_optouts p ON p.mark=j.email_mark WHERE (j.phone_mark=o.mark OR j.id=substr(o.mark,5)) AND p.mark<>o.mark)`
 const markOf = (row?: Pick<Row, 'n' | 'recorded_at' | 'mark'>) => row ? `${row.n}_${row.recorded_at}_${row.mark}` : ''
 const view = (row: Row): Stop => {
@@ -54,6 +54,12 @@ async function people(ctx: Context, stops: Array<Omit<Said, 'who'> & { email: st
   return Promise.all(stops.map(async stop => ({ ...stop, who: { job_id: null, email_mark: await emailMark(key, stop.email), phone_mark: null } })))
 }
 
+/** The relay of this installation, if it has one. With settings that reach none nothing can be asked, so requests wait and agents carry the stops. */
+export function relayOf(env: Parameters<typeof relayStops>[0]): Pick<Context, 'relay' | 'relayCarries'> {
+  const relay = relayStops(env)
+  return relay ? { relay, relayCarries: !!env.MAIL_API_KEY && /^https:\/\/[^/]+\/api\/managed-mail\/send$/.test(env.MAIL_RELAY_URL ?? '') } : {}
+}
+
 /** Why the relay did not say whether a person stopped. While it cannot, no letter to them may leave. */
 const unsaid: Record<RelayProblem['problem'] | 'address', string> = {
   unreachable: 'The company\'s mail relay does not answer just now, so nobody can tell whether this person said stop to another tool. Read the request again in a few minutes.',
@@ -76,12 +82,15 @@ export async function askRelay(ctx: Context, email: string): Promise<string | nu
   return null
 }
 
-/** The address goes with an erasure, so the relay hears the stops behind these marks first. False when it could hear them soon and has not. */
-export async function toldBeforeErasure(ctx: Context, marks: string[]) {
-  if (!ctx.relay) return true
+/**
+ * The address goes with an erasure, so the relay hears the stops behind these marks first. "soon" when it does not answer just now.
+ * "unsure" when no relay hears them at all: an agent may have carried them to the other tools or not.
+ */
+export async function toldBeforeErasure(ctx: Context, marks: string[]): Promise<'told' | 'soon' | 'unsure'> {
   const { results } = await ctx.db.prepare(`SELECT * FROM (${said}) WHERE email IS NOT NULL AND told IS NULL AND mark IN (SELECT value FROM json_each(?)) LIMIT ?`).bind(JSON.stringify(marks), STOPS_AT_ONCE).all<Row>()
-  const answer = results.length ? await ctx.relay.tell(results.map(view)) : null
-  return !answer || !('problem' in answer) || !['unreachable', 'wait'].includes(answer.problem)
+  if (!results.length) return 'told'
+  const answer = ctx.relay ? await ctx.relay.tell(results.map(view)) : { problem: 'absent' }
+  return !('problem' in answer) ? 'told' : ['unreachable', 'wait'].includes(answer.problem as string) ? 'soon' : 'unsure'
 }
 
 /** Tell the relay every stop it has not heard from here. A stop counts as told only once the relay has answered. */
@@ -92,7 +101,8 @@ export async function tellRelay(ctx: Context, address: string) {
   for (;;) {
     const { results } = await ctx.db.prepare(`SELECT * FROM (${said}) WHERE email IS NOT NULL AND COALESCE(told,'') NOT IN ('relay',?) ${order} LIMIT ?`).bind(to, STOPS_AT_ONCE).all<Row>()
     if (!results.length || 'problem' in await ctx.relay.tell(results.map(view))) return
+    // A stop that was said again in the meantime has a new number, and its later day is still to be told.
     await ctx.db.prepare(`UPDATE doorplate_optouts AS o SET evidence=json_set(${asNote},'$.told',?)
-      WHERE o.mark IN (SELECT value FROM json_each(?)) AND o.evidence NOT IN (${apart})`).bind(to, JSON.stringify(results.map(row => row.mark))).run()
+      WHERE (o.mark, COALESCE(${part('n')},0)) IN (SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]') FROM json_each(?)) AND o.evidence NOT IN (${apart})`).bind(to, JSON.stringify(results.map(row => [row.mark, row.n]))).run()
   }
 }

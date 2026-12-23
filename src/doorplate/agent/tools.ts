@@ -5,7 +5,6 @@ import { commands, type CommandName } from '../commands.ts'
 import { type Command, type Context, type Input, Invalid } from '../model.ts'
 import { outsideStops } from '../outside.ts'
 import { reach } from '../people.ts'
-import type { RelayStops } from '../stops/company-stops.ts'
 import { codes, nextStep } from './answers.ts'
 import { catalogue, type Role } from './catalogue.ts'
 import { schemas } from './schemas.ts'
@@ -37,7 +36,7 @@ function summary(name: CommandName, input: Input) {
     ...(name === 'optout.record' ? ['This person is never asked again. Cannot be undone.'] : [])] }
 }
 
-export function agentRegistry(readPerson: (id: string) => Promise<Person | null>, relay?: RelayStops): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
+export function agentRegistry(readPerson: (id: string) => Promise<Person | null>, relay: Pick<Context, 'relay' | 'relayCarries'> = {}): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const roles = new Map<string, Role>()
   // The door resolved this person already. Ask again, because a role can end while a call waits for approval.
   async function entitled(name: string, role: Role, ctx: ToolContext) {
@@ -69,7 +68,7 @@ export function agentRegistry(readPerson: (id: string) => Promise<Person | null>
       } }),
       async run(input, ctx) {
         await guard(input, ctx)
-        const context: Context = { ...(reads ? {} : { agentWrite: agentWriter(ctx) }), ...(relay ? { relay } : {}), db: ctx.db, origin: ctx.origin, actor: ctx.actor.label, now: new Date(ctx.now()).toISOString() }
+        const context: Context = { ...(reads ? {} : { agentWrite: agentWriter(ctx) }), ...relay, db: ctx.db, origin: ctx.origin, actor: ctx.actor.label, now: new Date(ctx.now()).toISOString() }
         try { return { result: await command(context, input) } } catch (error) { refuse(error) }
       },
     }

@@ -1,9 +1,9 @@
 // Write down who said stop. Every way in ends here: the link, the owner, an agent, the job tool, another tool, the mail relay.
-import type { Context } from '../model.ts'
+import { type Context, erased } from '../model.ts'
 import { type Optout, type Person, connected, respell } from '../people.ts'
 import { write } from '../write.ts'
 import { stopAddress } from './company-stops.ts'
-import { type Note, apart, asNote, jobToolSaid, lastNumber, linkUsed, noteOf } from './note.ts'
+import { type Note, apart, asNote, erasedEarlier, jobToolSaid, lastNumber, linkUsed, noteOf } from './note.ts'
 
 /** One mark to write. Without a note the text stands alone, and the company's other tools never hear of it. */
 export interface Entry { mark: string; reason: Optout['reason']; said_at: string; text: string; note?: Note }
@@ -54,7 +54,7 @@ export async function optOut(ctx: Context, said: Said[]) {
       done.add(mark)
       const email = addresses.get(mark), { text, said_to, at } = one
       const beside = email ? { email, ...(own && one.told ? { told: one.told } : {}) } : [...addresses.values()].some(Boolean) ? { with_email: true as const } : {}
-      const entry: Entry = { mark, reason: 'opted_out', said_at: at, text, ...(said_to === null ? {} : { note: { text, said_to, at, ...beside } }) }
+      const entry: Entry = { mark, reason: 'opted_out', said_at: at, text, ...(said_to === null ? {} : { note: { text, said_to, at, ...(again(one, mark) ? { heard: ctx.now } : {}), ...beside } }) }
       ;(again(one, mark) ? repeated : held.has(mark) ? raised : fresh).push(entry)
     }
   })
@@ -64,5 +64,10 @@ export async function optOut(ctx: Context, said: Said[]) {
   const sent = (await ctx.db.prepare(`SELECT id FROM doorplate_requests WHERE ${late}`).bind(jobs).all<{ id: string }>()).results.map(row => row.id)
   const [first, ...rest] = markStatements(ctx, fresh, raised, repeated)
   if (first) await write(ctx, first, [...rest, ctx.db.prepare(`UPDATE doorplate_requests SET after_optout=1 WHERE ${late}`).bind(jobs)])
-  return { taken, changed, sent }
+  // Somebody erased earlier left no address, and none is written down again. Such a stop holds here and cannot be handed on.
+  const nameless = said.map(({ who }) => {
+    const row = held.get(who.email_mark ?? who.phone_mark ?? `job:${who.job_id}`)
+    return row !== undefined && (row.reason === 'erased' || [erased, erasedEarlier].includes(noteOf(row).text))
+  })
+  return { taken, changed, sent, nameless }
 }

@@ -16,6 +16,6 @@ export async function stopPage(ctx: Context, request: Request, brand: string) {
 <p class="soft">Or do you want no letters from us at all, about anything? What you order or ask us for still gets its answer.</p><form class="form" method="post" action="?all=1"><button class="plain">Stop all letters</button></form>`)
   if (request.method !== 'POST') throw new Invalid('This page cannot be used that way.')
   const everything = new URL(request.url).searchParams.get('all') === '1'
-  await known.stop(everything)
-  return respond(brand, 'Done', everything ? '<p>We will not ask you for a review again, and we will send you no other letters.</p>' : '<p>We will not ask you for a review again.</p>')
+  const done = await known.stop(everything)
+  return respond(brand, 'Done', everything && 'not_handed_on' in done ? '<p>We will not ask you for a review again. Your address was erased here, so this page cannot stop our other letters. If one comes, answer it and say that you want no more.</p>' : everything ? '<p>We will not ask you for a review again, and we will send you no other letters.</p>' : '<p>We will not ask you for a review again.</p>')
 }

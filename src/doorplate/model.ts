@@ -5,6 +5,8 @@ export interface Context {
   db: D1Database
   /** The company's mail relay, where this installation has one. */
   relay?: RelayStops
+  /** Its settings are complete, so stops travel through it by themselves. */
+  relayCarries?: boolean
   agentWrite?: (effect: D1PreparedStatement, dependents?: D1PreparedStatement[]) => Promise<D1Result[]>
   origin: string
   actor: string

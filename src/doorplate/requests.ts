@@ -1,12 +1,12 @@
 import { onlyThisComputer } from '../modules/agent-door/own-key-connection.ts'
-import { type Context, type Input, Invalid, dayOrInstant, daysAfter, daysBetween, id, instant, text } from './model.ts'
+import { type Context, type Input, Invalid, dayOrInstant, daysAfter, daysBetween, erased, id, instant, text } from './model.ts'
 import { companyName, currentFacts } from './facts.ts'
 import { type Listing, linkAdvice, listings, requireListing } from './listings.ts'
 import { type Marks, type Optout, carryOptout, marks, optedOut } from './people.ts'
 import { checkPersonalLine, siteNote } from './rules.ts'
 import { nameForCustomers, siteOf } from './sites.ts'
 import { askRelay } from './stops/index.ts'
-import { noteOf, whereSaid } from './stops/note.ts'
+import { erasedEarlier, noteOf, whereSaid } from './stops/note.ts'
 import { write } from './write.ts'
 import { companyZone, dayOf, dayText, noZone, spokenDay } from './zone.ts'
 
@@ -242,7 +242,8 @@ export async function readRequest(ctx: Context, input: Input) {
   if (!reason && job.email) {
     // Somebody may have told another tool of the company in the meantime. A relay that cannot say so, for whatever reason, holds the letter.
     const problem = await askRelay(ctx, job.email)
-    stopped = problem ? new Invalid(problem, 'conflict') : await refusal(ctx, job)
+    // Read the job again: what the relay said can give it the mark of its address in the one spelling.
+    stopped = problem ? new Invalid(problem, 'conflict') : await refusal(ctx, await requireJob(ctx, { job_id: job.id }))
     reason = stopped?.message ?? null
   }
   const stop = `${ctx.origin}/stop/${request.stop_token}`
@@ -301,15 +302,16 @@ export async function jobLines(ctx: Pick<Context, 'db' | 'now'>): Promise<JobLin
   return jobs.results.map(job => {
     const own = byJob.get(job.id) ?? [], [first, second] = own, sent = provenAt(first)
     const theirs = [job.email_mark, job.phone_mark, `job:${job.id}`].flatMap(value => value && stopped.get(value) || []), stop = theirs[0]?.reason
-    // Who wants no letters at all is not shown as someone who only wants none about reviews.
-    const said = stop === 'opted_out' ? theirs.find(row => row.reason === 'opted_out' && noteOf(row).said_to !== null) ?? theirs[0]! : null, note = said && noteOf(said)
+    // Who wants no letters at all is not shown as someone who only wants none about reviews. What an erased person said, if anything, is not known any more.
+    const words = theirs.filter(row => row.reason === 'opted_out' && ![erased, erasedEarlier].includes(noteOf(row).text))
+    const said = stop === 'opted_out' ? words.find(row => noteOf(row).said_to !== null) ?? words[0] : undefined, note = said && noteOf(said)
     const state: JobState = done.has(job.id) ? 'reviewed' : stop === 'erased' ? 'erased' : stop ? 'opted_out' :
       second ? second.outcome === 'prepared' ? 'to_send' : 'finished' :
       first && !sent ? job.skip_reason ? 'skipped' : 'to_send' :
       sent ? job.erased_at ? 'finished' : daysBetween(sent, ctx.now) >= followUpAfter ? daysBetween(sent, ctx.now) > followUpUntil ? 'finished' : 'follow_up_due' : 'waiting' :
       job.skip_reason ? 'skipped' : job.erased_at ? 'erased' : 'not_asked'
     return { job_id: job.id, ref: job.ref, kind: job.kind, finished_on: job.finished_on, state, skip_reason: job.skip_reason, ...(state === 'not_asked' && early.has(job.id) ? { finished_before_connection: true } : {}),
-      ...(note ? { stopped: { at: note.at, letters: note.said_to === null ? 'about_reviews' as const : 'all' as const, where: whereSaid(said!) } } : {}),
+      ...(note ? { stopped: { at: note.at, letters: note.said_to === null ? 'about_reviews' as const : 'all' as const, where: whereSaid(said) } } : {}),
       requests: own.map(row => ({ request_id: row.id, step: row.step, site: row.site, outcome: row.outcome, outcome_at: row.outcome_at, sent_after_optout: row.after_optout === 1 })) }
   })
 }

@@ -426,6 +426,73 @@ test('an installation that sends through the company\'s mail relay tells it ever
   await write('person.erase', { email: 'before@example.invalid' })
 })
 
+test('a stop reaches the other tools whatever happened before it, and an answer says when it cannot', async t => {
+  const door = await company(t), { write, read, sql, env, web, get, cookie } = door
+  const expire = () => expireContacts({ db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' })
+  const click = async (request_id, path) => {
+    const link = (await read('request.read', { request_id })).text.match(/https:\S+\/stop\/\w+/)[0]
+    return { again: async () => (await web(new Request(link + '?all=1', { method: 'POST' }))).text(), done: await (await web(new Request(link + path, { method: 'POST' }))).text() }
+  }
+  // Said again years later, it stays on the list for a year from then.
+  await write('stops.take', { stops: [stop('old@example.invalid', { at: '2024-05-01' })] })
+  sql.prepare("UPDATE doorplate_optouts SET recorded_at='2024-05-02T00:00:00.000Z'").run()
+  await expire()
+  const { mark } = await read('stops.read', {})
+  await write('optout.record', { email: 'old@example.invalid', said_at: day(0), evidence: 'Phoned again.' })
+  await expire()
+  assert.deepEqual((await read('stops.read', { since: mark })).stops.map(row => row.email), ['old@example.invalid'])
+  // No messages about reviews by one address, no letters at all by phone: a job that joins the two joins the wider no as well.
+  await click(await ready(door, 'mara'), '')
+  await write('optout.record', { phone: '07700 900555', said_at: new Date().toISOString(), evidence: 'By phone: no letters.' })
+  const before = await read('stops.read', {})
+  await write('job.record', mail('mara2', { email: 'mara@example.invalid', phone: '07700 900555', finished_on: day(1).slice(0, 10) }))
+  assert.deepEqual((await read('stops.read', { since: before.mark })).stops.map(row => row.email), ['mara@example.invalid'])
+  // An erasure says that nobody can tell whether the other tools heard the stop, here and in the app.
+  assert.match((await write('person.erase', { email: 'mara@example.invalid' })).their_stop, /stops\.take/)
+  // What an erased person said, if anything, is not known any more.
+  assert.deepEqual((await read('request.list', {})).jobs.map(job => job.stopped), [undefined, undefined])
+  assert.doesNotMatch(await (await get('/app/requests', { cookie })).text(), /Said stop/)
+  // Somebody erased without a stop is not counted as one, and a stop they say later cannot be handed on.
+  const counted = (await read('stops.read', {})).address_unknown, kay = await click(await ready(door, 'kay'), '')
+  await write('person.erase', { email: 'kay@example.invalid' })
+  assert.equal((await read('stops.read', {})).address_unknown, counted + 1, 'kay had used the first button')
+  await write('job.record', mail('jo'))
+  assert.equal((await write('person.erase', { email: 'jo@example.invalid' })).their_stop, undefined)
+  assert.equal((await read('stops.read', {})).address_unknown, counted + 1)
+  const late = await write('optout.record', { email: 'jo@example.invalid', said_at: day(0), evidence: 'Wrote again.' })
+  assert.match(late.not_handed_on, /cannot hand this stop on/)
+  assert.match(await kay.again(), /this page cannot stop our other letters/)
+  // Settings that reach no relay carry nothing, so the answer does not count on it.
+  const final = async settings => { Object.assign(env, settings); return (await write('optout.record', { email: 'x@example.invalid', said_at: day(0), evidence: 'Wrote.' })).final }
+  assert.match(await final({ MAIL_PROVIDER: 'rer', MAIL_RELAY_URL: '', MAIL_API_KEY: '' }), /with their stops\.take/)
+  assert.match(await final({ MAIL_RELAY_URL: 'https://relay.example/api/managed-mail/send', MAIL_API_KEY: 'made-up' }), /mail relay is told/)
+})
+
+test('the relay hears a later day that is said while it is being told, and names somebody whose mark is from an earlier version', async t => {
+  const door = await company(t), { write, read, sql, env } = door
+  const jan = await ready(door, 'jan', { email: 'jan@köln.example' })
+  const typed = createHash('sha256').update(`${sql.prepare('SELECT salt FROM doorplate_salt').get().salt}:email:jan@köln.example`).digest('hex')
+  sql.prepare('UPDATE doorplate_jobs SET email_mark=?').run(typed)
+  await write('stops.take', { stops: [stop('kay@example.invalid', { at: day(5) })] })
+  Object.assign(env, { MAIL_PROVIDER: 'rer', MAIL_RELAY_URL: 'https://relay.example/api/managed-mail/send', MAIL_API_KEY: 'made-up' })
+  const told = []
+  let during = () => write('stops.take', { stops: [stop('kay@example.invalid', { at: day(0) })] })
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    const { opt_outs, emails } = JSON.parse(body)
+    if (emails) return Response.json({ opted_out: emails, opt_outs: emails.map(email => ({ email, at: day(1) })) })
+    told.push(...opt_outs.map(row => row.at.slice(0, 10)))
+    const once = during
+    during = async () => {}
+    await once()
+    return Response.json({ invalid: [] })
+  })
+  await tellStops(env)
+  await tellStops(env)
+  assert.deepEqual(told, [day(5), day(0)].map(at => at.slice(0, 10)))
+  const request = await read('request.read', { request_id: jan })
+  assert.deepEqual([request.may_send, request.to, request.text], [false, null, undefined])
+})
+
 test('erasing a person leaves nothing that names them, and they are still never asked', async t => {
   const { write, refused, sql, listing_id, env, adopt, tool } = await company(t)
   const job = ref => ({ ref, finished_on: day(3).slice(0, 10), name: 'Jonquil Pereira', email: 'jonquil@example.invalid', phone: '07700 900123', what: 'Swept at 9 Larch Row' })

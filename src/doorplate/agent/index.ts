@@ -1,7 +1,8 @@
 import branding from '../../branding.json' with { type: 'json' }
 import { authConfig, businessTrust, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server.ts'
 import { createAgentDoor, isAgentDoorPath, operatorAuthPeople } from '../../modules/agent-door/index.ts'
-import { relayStops, STOP_ROUND, STOP_SCOPES } from '../stops/company-stops.ts'
+import { STOP_ROUND, STOP_SCOPES } from '../stops/company-stops.ts'
+import { relayOf } from '../stops/index.ts'
 import { answers } from './answers.ts'
 import { capabilities, specialist } from './surface.ts'
 import { agentRegistry, seed } from './tools.ts'
@@ -42,16 +43,14 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   if (!isAgentDoorPath(url.pathname)) return null
   const bindings = runtimeBindings(env)
   if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
-  const trust = businessTrust(bindings), auth = operatorAuth(bindings), relay = relayStops(bindings)
+  const trust = businessTrust(bindings), auth = operatorAuth(bindings), relay = relayOf(bindings)
   const people = operatorAuthPeople({ db: bindings.DB, allowList: authConfig(bindings).allowList, session: request => auth.getSession(request),
     // A paired owner can always show who they are: Open in the Business. An unpaired tool without mail has no way to ask for that.
     ...(trust ? { provesPerson: (request: Request) => auth.provesPerson!(request) } : {}),
     // A key outlives the session that makes it, so an owner whom mail reaches shows afresh who they are.
     provenNow: (request: Request) => auth.provenWhereMailReaches!(request) })
-  // With settings that reach no relay nothing can be asked, so requests wait and agents carry the stops.
-  const carries = !!relay && !!bindings.MAIL_API_KEY && /^https:\/\/[^/]+\/api\/managed-mail\/send$/.test(bindings.MAIL_RELAY_URL ?? '')
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust, db: bindings.DB,
-    people, ownKeys, imports: { setting: bindings.RER_IMPORT_DOOR }, ...agentRegistry(people.person, relay), capabilities, prompts, answers, instructions: `${instructions} ${STOP_ROUND(seed, carries)}`,
+    people, ownKeys, imports: { setting: bindings.RER_IMPORT_DOOR }, ...agentRegistry(people.person, relay), capabilities, prompts, answers, instructions: `${instructions} ${STOP_ROUND(seed, relay.relayCarries === true)}`,
   }).handle(request)
 }

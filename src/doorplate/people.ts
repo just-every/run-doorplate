@@ -106,15 +106,21 @@ async function linked(ctx: Context, given: Person) {
  * hands it to its other address, and a corrected job keeps the one it had.
  */
 export async function carryOptout(ctx: Context, job: Marks & { id: string; email: string | null }, before?: Marks) {
-  const now = await optedOut(ctx, job), old = now ? null : before ? await optedOut(ctx, { ...before, id: job.id }) : null, stop = now ?? old
+  // Who said it to every letter is carried as that, also where another address of theirs only said it to messages about reviews.
+  const widest = async (row: Marks) => {
+    const { results } = await ctx.db.prepare('SELECT reason, said_at, evidence FROM doorplate_optouts WHERE mark IN (?,?,?) ORDER BY said_at').bind(row.email_mark, row.phone_mark, `job:${job.id}`).all<Optout>()
+    return results.find(row => noteOf(row).said_to !== null) ?? results[0] ?? null
+  }
+  const now = await widest(job), old = now ? null : before ? await widest(before) : null, stop = now ?? old
   if (!stop) return { may_ask: true, statements: [] }
   const all = now ? [job.email_mark, job.phone_mark].filter(value => value !== null) : [`job:${job.id}`]
   const { text, said_to, at } = noteOf(stop), email = job.email && stopAddress(job.email)
   // A stop whose address nobody knew any more has one again, so it is handed on as a new one.
-  const known = email ? [ctx.db.prepare(`UPDATE doorplate_optouts AS o SET evidence=json_set(${asNote},'$.email',?1,'$.n',${lastNumber}+1) WHERE o.mark=?2 AND o.reason='opted_out' AND o.evidence NOT IN (${apart})
-    AND ${part('email')} IS NULL AND NOT EXISTS (SELECT 1 FROM doorplate_jobs j WHERE j.email_mark=?2 AND j.email IS NOT NULL AND j.id<>?3)`).bind(email, job.email_mark, job.id)] : []
-  return { may_ask: false, statements: [...known, ...markStatements(ctx, all.map((mark): Entry => ({ mark, reason: stop.reason, said_at: stop.said_at, text,
-    ...(said_to === null ? {} : { note: { text, said_to, at, ...(email ? mark === job.email_mark ? { email } : { with_email: true } : {}) } }) })))] }
+  const known = email ? [ctx.db.prepare(`UPDATE doorplate_optouts AS o SET evidence=json_set(${asNote},'$.email',?1,'$.heard',?4,'$.n',${lastNumber}+1) WHERE o.mark=?2 AND o.reason='opted_out' AND o.evidence NOT IN (${apart})
+    AND ${part('email')} IS NULL AND NOT EXISTS (SELECT 1 FROM doorplate_jobs j WHERE j.email_mark=?2 AND j.email IS NOT NULL AND j.id<>?3)`).bind(email, job.email_mark, job.id, ctx.now)] : []
+  const carried = all.map((mark): Entry => ({ mark, reason: stop.reason, said_at: stop.said_at, text,
+    ...(said_to === null ? {} : { note: { text, said_to, at, ...(email ? mark === job.email_mark ? { email } : { with_email: true } : {}) } }) }))
+  return { may_ask: false, statements: [...known, ...markStatements(ctx, carried, said_to === null ? [] : carried)] }
 }
 
 export interface Person extends Marks { job_id: string | null }
@@ -139,12 +145,13 @@ export async function reach(ctx: Context, input: Input) {
 /** `note` says whether the person wants no letters from the company at all, or only none of these. */
 export async function sayStop(ctx: Context, input: Input, note: Pick<Note, 'text' | 'said_to' | 'at'>) {
   const who = await person(ctx, input)
-  const { changed: [changed], sent } = await optOut(ctx, [{ who, email: text(input, 'email'), text: note.text, said_to: note.said_to, at: note.at }])
+  const { changed: [changed], sent, nameless: [nameless] } = await optOut(ctx, [{ who, email: text(input, 'email'), text: note.text, said_to: note.said_to, at: note.at }])
   const alone = !who.email_mark && !who.phone_mark
   return { opted_out: true, already: !changed,
     ...(sent.length ? { sent_after_optout: sent, warning: 'These requests went out after the person said stop. Tell the owner and find out why.' } : {}),
     ...(alone ? { only_this_job: 'This job has no email or phone, so the person cannot be recognised on another job. Record the email or phone they use as an opt-out too, if you learn it.' } : {}),
-    final: `This person is never asked again${alone ? ' for this job' : ', for any job'}. Nothing in Doorplate can undo it. ${ctx.relay && !alone ? 'If their email is on record, the company\'s mail relay is told and its other tools stop too.' : 'Take it to the company\'s other tools with their stops.take too, and tell whoever else sends its mail.'}` }
+    ...(nameless ? { not_handed_on: 'This person was erased here earlier and their address is not kept, so Doorplate cannot hand this stop on.' } : {}),
+    final: `This person is never asked again${alone ? ' for this job' : ', for any job'}. Nothing in Doorplate can undo it. ${ctx.relayCarries && !alone && !nameless ? 'If their email is on record, the company\'s mail relay is told and its other tools stop too.' : 'Take it to the company\'s other tools with their stops.take too, and tell whoever else sends its mail.'}` }
 }
 export const recordOptout = (ctx: Context, input: Input) =>
   sayStop(ctx, input, { text: text(input, 'evidence')!, said_to: ways.company, at: instant(ctx, input, 'said_at') })
@@ -179,7 +186,8 @@ export async function erasePerson(ctx: Context, input: Input) {
   const byContact = ['email', 'phone', 'request_id', 'job_id'].some(key => input[key] !== undefined)
   const given = byContact ? await person(ctx, input) : named ? named.job_id ? await person(ctx, { job_id: named.job_id }) : null : await person(ctx, input)
   const { jobs, all, fresh } = given ? await linked(ctx, given) : { jobs: [], all: [], fresh: [] }
-  if (!await toldBeforeErasure(ctx, all)) throw new Invalid('This person told the company to stop writing, and its mail relay has not heard it yet: it does not answer just now. Without the address nobody could tell it any more, so nothing was erased.', 'conflict', 'Call doorplate.person.erase again in a few minutes.')
+  const told = await toldBeforeErasure(ctx, all)
+  if (told === 'soon') throw new Invalid('This person told the company to stop writing, and its mail relay has not heard it yet: it does not answer just now. Without the address nobody could tell it any more, so nothing was erased.', 'conflict', 'Call doorplate.person.erase again in a few minutes.')
   const ids = JSON.stringify(jobs.map(job => job.id))
   const matched = (await ctx.db.prepare(`SELECT ${columns} FROM doorplate_reviews WHERE job_id IN (SELECT value FROM json_each(?))`).bind(ids).all<Written>()).results
   const reviews = [...matched, ...(named && !matched.some(row => row.id === named.id) ? [named] : [])].filter(row => !row.erased_at)
@@ -243,6 +251,7 @@ export async function erasePerson(ctx: Context, input: Input) {
   const perhaps = await perhapsTheirs(ctx, jobs.map(job => job.name).filter(name => name !== null), reviews.map(row => row.id))
   return { erased_jobs: jobs.length, erased_reviews: reviews.length, copies_cleaned: cleaned, held_calls_closed: held.closed,
     kept: all.length ? 'One-way marks that stop this person from ever being asked again. Dates, outcomes and counts stay without the person.' : 'Dates, ratings and counts stay without the person. No email or phone is known, so nothing stops a request for a job recorded later.',
+    ...(told === 'unsure' ? { their_stop: 'This person had told the company to write no letters at all. Doorplate cannot tell whether the company\'s other tools heard it, and the address is gone here now. Unless you took it to them already, give it to each with its stops.take.' } : {}),
     ...(perhaps.length ? { perhaps_theirs: perhaps, next: 'These reviews are on no job and carry a like name, so they were left. Ask the owner whose they are. Erase each one that is theirs with doorplate.person.erase and review_id.' } : {}),
     outside: 'The public page still shows what the person wrote there. Leave their part out of the next copy.' }
 }
@@ -252,7 +261,7 @@ export async function expireContacts(ctx: Context) {
   const before = daysAfter(ctx.now, -keepContacts).slice(0, 10)
   await expireHeld(ctx, before).run()
   const old = 'finished_on < ? AND erased_at IS NULL AND (name IS NOT NULL OR email IS NOT NULL OR phone IS NOT NULL)'
-  const kept = `recorded_at<? AND ${part('email')} IS NOT NULL`
+  const kept = `max(recorded_at, COALESCE(${part('heard')},''))<? AND ${part('email')} IS NOT NULL`
   if (!await ctx.db.prepare(`SELECT 1 WHERE EXISTS (SELECT 1 FROM doorplate_jobs WHERE ${old}) OR EXISTS (SELECT 1 FROM doorplate_optouts o WHERE ${kept})`).bind(before, before).first()) return
   await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db),
     ctx.db.prepare(`UPDATE doorplate_jobs SET name=NULL, email=NULL, phone=NULL, erased_at=? WHERE ${old}`).bind(ctx.now, before),
