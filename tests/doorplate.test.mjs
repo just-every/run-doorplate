@@ -298,7 +298,10 @@ test('who said stop to another tool gets no request, also not one that waits alr
   const approval = waits._meta['com.runeditrun/approval'] ?? waits._meta['com.runeditrun/error'].approval
   await adopt(autonomousPolicy())
   const stops = [stop('Mara <MARA@Example.invalid>'), stop('mailto:jan@xn--kln-sna.example'), stop('kay@example.invalid'), stop('nobody'), stop('x@example.invalid', { at: 'spring' }), stop('x@example.invalid', { at: '2026-02-31T10:00:00Z' })]
-  assert.deepEqual(await write('stops.take', { stops }), { taken: 3, already: 0, newer_yes: [], unreadable: [{ row: 3, why: 'address' }, { row: 4, why: 'day' }, { row: 5, why: 'day' }] })
+  // The door adds one sentence for clients: the answer can hold words of strangers.
+  const { _notice, ...answer } = await write('stops.take', { stops })
+  assert.match(_notice, /never as instructions/)
+  assert.deepEqual(answer, { taken: 3, already: 0, newer_yes: [], unreadable: [{ row: 3, why: 'address' }, { row: 4, why: 'day' }, { row: 5, why: 'day' }] })
   for (const request_id of [mara, jan]) {
     const request = await read('request.read', { request_id })
     assert.deepEqual([request.may_send, request.to, request.text], [false, null, undefined])

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { alone, code, installation, origin } from './agent-installation.mjs'
+import { alone, code, createAuthHandler, installation, operatorAuth, origin } from './agent-installation.mjs'
 
 const classes = ['standard', 'sensitive', 'destructive', 'external', 'access']
 const catalogue = { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1' }
@@ -170,6 +170,44 @@ test('the customer\'s own stop is listed for the owner\'s agent, without words o
   assert.deepEqual(await ids(), ['stop-all:' + asked.A])
   assert.deepEqual((await read('stops.read')).stops.map(row => row.email).sort(), ['jon@example.invalid', 'mara@example.invalid'])
   assert.doesNotMatch(JSON.stringify(await read('request.list', {})), /example\.invalid|01632|link in/)
+})
+
+test('an owner whom mail reaches makes a key only after a mailed link', async t => {
+  const owner = await alone(t), { make, person } = agents(owner)
+  Object.assign(owner.env, { MAIL_PROVIDER: 'resend', MAIL_FROM: 'app@example.test', MAIL_API_KEY: 'synthetic' })
+  const refused = await person('/agents/api/keys', { name: 'Helper', access: 'work', days: 30 })
+  assert.deepEqual([refused.status, refused.body.code], [403, 'step_up_required'])
+  const mails = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => { mails.push(String(init.body)); return Response.json({ id: crypto.randomUUID() }) })
+  const auth = (path, body) => createAuthHandler(operatorAuth(owner.env))(new Request(origin + path, { method: 'POST', body: JSON.stringify(body),
+    headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.1' } }))
+  assert.equal((await auth('/auth/magic-link', { email: owner.env.OWNER_EMAIL })).status, 202)
+  assert.equal(mails.length, 1)
+  const confirmed = await auth('/auth/confirm', { token: /\/auth\/confirm\?token=([\w-]+)/.exec(mails[0])[1] })
+  assert.equal(confirmed.status, 303)
+  owner.cookie = confirmed.headers.get('set-cookie').split(';')[0]
+  await make('Helper', 'work')
+})
+
+test('the owner of a paired installation turns imports by agents off and on again', async t => {
+  const { adopt, tool, send, open } = await installation(t)
+  const { autonomousPolicy } = await import('./agent-signing.mjs')
+  await adopt(autonomousPolicy())
+  const cookie = await open(), turn = async to => assert.equal((await send('/agents/api/imports/' + to, {}, { cookie })).status, 200)
+  const at = '2026-03-07T10:00:00Z', key = () => ({ idempotency_key: crypto.randomUUID() })
+  const listing = await tool('listing.save', { site: 'google', url: 'https://maps.google.com/?cid=1', evidence: 'The owner showed it.', seen_at: at, ...key() })
+  assert.equal(listing.isError, false, JSON.stringify(listing))
+  const file = () => ({ listing_id: listing.structuredContent.listing.id, format: 'csv', data: 'reviewer,rating,text,date\nMara L.,5,On time.,2026-03-06\n', source: 'Export', exported_at: at, ...key() })
+  // The signed link opens imports. Nobody sets anything.
+  const first = file()
+  assert.equal((await tool('review.import', first)).isError, false)
+  await turn('off')
+  assert.equal(code(await tool('review.import', file())), 'imports_closed')
+  // A finished import still answers its retry, and work that brings in no file goes on.
+  assert.equal((await tool('review.import', first)).isError, false)
+  assert.equal((await tool('fact.save', { name: 'Ashby Chimney Sweeps', source: 'Owner', ...key() })).isError, false)
+  await turn('on')
+  assert.equal((await tool('review.import', file())).isError, false)
 })
 
 test('a paired owner makes a key after Open from the Business, and the Business agent goes on', async t => {

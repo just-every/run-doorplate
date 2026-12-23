@@ -164,4 +164,4 @@ function installEditor(sql) {
   return {email:editorEmail,sub:'editor-subject',act:{sub:'editor-agent',name:'Editor agent'}}
 }
 
-export { alone, installation, installEditor, origin, agentSurface, code, done }
+export { alone, createAuthHandler, operatorAuth, installation, installEditor, origin, agentSurface, code, done }

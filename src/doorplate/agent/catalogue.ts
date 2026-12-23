@@ -12,7 +12,8 @@ const destructive: ClassAndFacts = { class: 'destructive', facts: { measure: 1 }
 /** Every tool of the company has these two calls in the same words and under the same scopes. */
 const told = ({ title, description, output }: { title: string; description: string; output: object }) => ({ title, description, output: output as JsonSchemaObject })
 
-interface Entry { title: string; area: Area; scope?: string; output?: JsonSchemaObject; reads?: true; role?: Role; classes: ClassAndFacts[]; clauses: string[]; description: string }
+/** `imports` marks a call that brings records in from a file. In a paired installation the owner can turn those off at /agents. Taking stops is never turned off. */
+interface Entry { title: string; area: Area; scope?: string; output?: JsonSchemaObject; reads?: true; imports?: true; role?: Role; classes: ClassAndFacts[]; clauses: string[]; description: string }
 
 export const catalogue: Record<CommandName, Entry> = {
   'workspace.read': { title: 'See what needs doing', area: 'workspace', reads: true, classes: [standard], clauses: ['DOORPLATE-AGENT-001'],
@@ -55,7 +56,7 @@ export const catalogue: Record<CommandName, Entry> = {
     description: 'Remove a person\'s name, contact, reviews, what was done for them, their part of every saved copy and calls about them that wait for approval. Name them by contact, job, request or review. Keeps a one-way mark so they are never asked again. The answer names reviews that may be theirs too. Cannot be undone.' },
   'review.record': { title: 'Record reviews from a page', area: 'reviews', classes: [standard], clauses: ['REVIEW-001'],
     description: 'Record the reviews on a page that you or a person read, with a copy of its text. Each review is kept once, however often you record it. An edited review keeps its earlier version. Returns which are new.' },
-  'review.import': { title: 'Import reviews from a file', area: 'reviews', classes: [standard], clauses: ['REVIEW-001'],
+  'review.import': { title: 'Import reviews from a file', area: 'reviews', imports: true, classes: [standard], clauses: ['REVIEW-001'],
     description: 'Import reviews from a CSV file or a saved Google Business Profile reviews list (google_json). Reviews already on record are recognised. Rows that cannot be read are returned with the reason.' },
   'review.read': { title: 'Read reviews', area: 'reviews', reads: true, classes: [standard], clauses: ['REVIEW-001', 'REPLY-001'],
     description: 'Reviews with their state, draft and live answer, newest first. state:"new" shows those nobody has dealt with. With review_id, its earlier versions too.' },

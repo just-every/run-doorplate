@@ -20,6 +20,8 @@ export interface Bindings {
  RER_OWNER_CLAIM_PUBLIC_KEYS?: string
  RER_OWNER_CLAIM_INSTALLATION_ID?: string
  RER_OWNER_CLAIM_APP_ORIGIN?: string
+ /** `off` closes imports by agents in a paired installation. Nobody has to set it. */
+ RER_IMPORT_DOOR?: string
  /** Built browser files; hosted deploys run the Worker first (staticAssetResponse). */
  ASSETS?: Fetcher
  RER_DEPLOY_SOURCE?: string

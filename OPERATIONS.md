@@ -1,10 +1,10 @@
 # Doorplate operations
 
-Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 dev just-every/run-doorplate`.
+Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 dev just-every/run-doorplate`.
 It clones Doorplate, installs dependencies, sets up a local owner and starts the app.
 For later runs, enter `run-doorplate` and run `rer dev`. Run first-party operations
 from the checkout root. `rer VERB` below means
-`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 VERB`, matching Doorplate's pin
+`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 VERB`, matching Doorplate's pin
 in `package.json`. See [local commands](RUN-LOCALLY.md) and the
 [command contract](SEED-COMMAND-CONTRACT.md) for flags and effects.
 
@@ -39,7 +39,7 @@ use the pinned CLI to generate Doorplate's offline plan:
 rer deploy --dry-run --json
 ```
 
-Version 0.2.281 builds locally and uses Base's `local-plan` for Doorplate's
+Version 0.2.282 builds locally and uses Base's `local-plan` for Doorplate's
 `deploy.json`. Expect `"dryRun": true`, `"deployed": false` and
 `"providerChecked": false`. The plan makes zero provider requests. Hosted
 readiness still requires an owner-authorized deployment and evidence of upload
@@ -104,6 +104,10 @@ If `MAIL_PROVIDER` is `rer`, Doorplate tells the relay at `MAIL_RELAY_URL` who s
 An owner makes and stops keys at `/agents/keys`. No Business account and no mail is needed. A key is shown once and only its hash is stored. It is in no archive, so after a restore the owner makes a new one. It ends on its end date, when the owner stops it, or when the access of the person who made it changes. The default policy asks a person only before payments and before steps that need their own account at a provider. Under **Agents** the owner chooses what else waits for a yes.
 
 In an installation paired with a Business, only a person who opened Doorplate from the Business, or signed in by mail or an identity provider, can decide a request, resume agents or make a key. The first claim and a session from before 0.1.4 do not count for that. Open Doorplate from the Business once. Reading, Pause and Stop always work.
+
+Where Doorplate can send mail to the owner, a new key also needs a sign-in by mailed link, or an Open from the Business, within the last ten minutes. The page offers the link.
+
+In a paired installation the owner can turn off imports of review files by agents, and on again, under **Records coming in** on **Agents**. They are on while the link to the Business holds. When that link ends they are off until the owner turns them on. The import form in the app stays open to people.
 
 ## Undo an update
 

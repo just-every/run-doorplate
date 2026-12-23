@@ -50,7 +50,7 @@ export function agentRegistry(readPerson: (id: string) => Promise<Person | null>
     }
   }
   const tools = (Object.keys(catalogue) as CommandName[]).map((key): ToolDefinition => {
-    const { title, area, reads, role = 'editor', classes, clauses, description, output = { type: 'object' }, scope = `${seed}:${area}:${reads ? 'read' : role === 'owner' ? 'manage' : 'write'}` } = catalogue[key]
+    const { title, area, reads, imports, role = 'editor', classes, clauses, description, output = { type: 'object' }, scope = `${seed}:${area}:${reads ? 'read' : role === 'owner' ? 'manage' : 'write'}` } = catalogue[key]
     const name = `${seed}.${key}`, inputSchema = schemas[key], command = commands[key] as Command
     roles.set(name, role)
     async function guard(input: Input, ctx: ToolContext) {
@@ -59,7 +59,7 @@ export function agentRegistry(readPerson: (id: string) => Promise<Person | null>
     }
     return {
       name, title, description, inputSchema, outputSchema: output, readOnly: reads === true, untrusted: true, clauses: ['DOORPLATE-AGENT-001', ...clauses.filter(clause => clause !== 'DOORPLATE-AGENT-001')],
-      scope, classes: classes.map(item => item.class),
+      scope, classes: classes.map(item => item.class), ...(imports ? { imports } : {}),
       async classify(input, ctx) { await guard(input, ctx); return structuredClone(classes) },
       ...(reads ? {} : { async summary(input: Input, ctx: ToolContext) {
         await guard(input, ctx)
