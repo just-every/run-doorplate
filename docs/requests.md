@@ -18,7 +18,11 @@ Five days after proof of the first request you can prepare one follow-up. Look f
 
 ## Opt-outs
 
-Each message has a link to stop. It works for this person on every job, and nothing can undo it. It also holds for another email or phone that a job connects with them. If someone tells you in another way, record it at once, with the time they said it. A request that went out after that time is marked. For a customer without email or phone, record it on the job. Tell whoever sends your mail too. Doorplate cannot stop messages that it does not know about.
+Each message has a link to stop. It works for this person on every job, and nothing can undo it. It also holds for another email or phone that a job connects with them. If someone tells you in another way, record it at once, with the time they said it. A request that went out after that time is marked. For a customer without email or phone, record it on the job.
+
+The page behind the link has two buttons. The first stops messages about reviews. The second stops all letters of your company, and so does a no that you, your agent or your job tool record. Such a no goes to your other Run Edit Run tools too: through your mail relay if your mail goes through it, or carried by your agent. In the same way, somebody who said stop to one of your other tools gets no review request, also not one that was already prepared. The request then shows where and when they said it. What a customer orders or asks you for still gets its answer.
+
+For somebody who gave only a phone number, Doorplate has no address to hand on. Your agent is told how many there are. Tell anyone else who sends mail for you too, because Doorplate cannot stop messages that it does not know about.
 
 ## Erase someone
 

@@ -98,7 +98,7 @@ Core · published · **done**
 
 Core · published · **done**
 
-**Requirement.** A customer can stop messages from the link in the message or by telling anyone at the company. No tool, setting or new record undoes it. It holds for every address and number that jobs connect with the person. Erasing a person removes their contact details, their reviews, their part of saved copies and calls about them that wait for approval. It leaves a one-way mark, so they are never asked again.
+**Requirement.** A customer can stop messages from the link in the message or by telling anyone at the company. No tool, setting or new record undoes it. It holds for every address and number that jobs connect with the person. Erasing a person removes their contact details, their reviews, their part of saved copies and calls about them that wait for approval. It leaves a one-way mark, so they are never asked again. Who told another tool of the company to stop gets no request either, and who tells Doorplate to stop is handed on to the other tools, through the company's mail relay where it has one. The link in a message first asks only about messages like it. That answer stays in Doorplate. Who chooses no letters at all is handed on.
 
 **Acceptance.**
 
@@ -106,6 +106,9 @@ Core · published · **done**
 2. Erase the person and record a new job with the same address. Asking is still refused.
 3. Erase a person who wrote a review. Reading the page again brings neither the name nor the words back. Reviews on no job that may be theirs are named, not erased.
 4. A customer without email or phone says stop. Their job is not asked.
+5. Give Doorplate a stop said to another tool while a request to that person is prepared or waits for approval. It is not handed out, and the reason says where and when they said stop. The same stop again changes nothing, and a thousand people it has never seen are taken at once.
+6. Read who said stop since a mark. Everybody Doorplate learned of since then is there, also with an earlier day. A stop kept only for a phone number is counted, not listed.
+7. With a mail relay, a request is read as ready only after the relay said that the person did not stop. While the relay does not answer, it is not.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/open.mjs`
 **Gap.** None.

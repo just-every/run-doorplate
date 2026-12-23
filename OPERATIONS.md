@@ -79,7 +79,7 @@ Keep a private source reference and configuration backup. Stop writes before tak
 
 Two product routes work without a sign-in: `/stop/{token}` and `/api/doorplate/jobs`.
 
-`/stop/{token}` is for customers. A message to a customer carries the link. Opening it changes nothing, because mail programs open links by themselves. The button records the opt-out. The token identifies one request and shows no personal details. Keep request logs private, because they hold these addresses.
+`/stop/{token}` is for customers. A message to a customer carries the link. Opening it changes nothing, because mail programs open links by themselves. One button stops messages about reviews, the other all letters of the company. The token identifies one request and shows no personal details. Keep request logs private, because they hold these addresses.
 
 `/api/doorplate/jobs` takes finished jobs from the [connected job tool](docs/connect-jobs.md) and refuses everything it did not sign in the last five minutes. The owner makes the secret under **Requests**. It is stored sealed with `SESSION_SECRET` and is in no archive. After a restore, or after `SESSION_SECRET` changes, the owner makes a new one. Until then the job tool gets 401. Agent Pause does not stop these jobs, because they are only recorded and prepared. **Disconnect** does.
 
@@ -94,6 +94,10 @@ Erasure removes the name, contact, what was done, proof notes, matched reviews a
 An action that waits for approval keeps its arguments at the agent door until it is decided. Decide or reject waiting approvals about a person before you erase them.
 
 Opt-outs are never deleted. The database refuses it. After you restore an archive, record every opt-out that arrived after it was made, before anything is sent.
+
+With a stop that holds for the whole company, the opt-out also keeps the email address, because the other tools need it to recognise the person. It is removed 365 days after it was recorded, and at once when the person is erased. The one-way mark stays.
+
+If `MAIL_PROVIDER` is `rer`, Doorplate tells the relay at `MAIL_RELAY_URL` who said stop, after each change and once an hour, and asks it before a request to an email address is read as ready to send. If the relay does not answer or refuses the key, the request says so and is not ready. Without the relay nothing is told or asked, and an agent carries the stops with `doorplate.stops.read` and `doorplate.stops.take`.
 
 ## Keys for the owner's own agent
 
