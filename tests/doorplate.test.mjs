@@ -306,9 +306,15 @@ test('who said stop to another tool gets no request, also not one that waits alr
   const path = '/agents/api/approvals/' + approval.id, shown = (await (await send(path, undefined, { cookie })).json()).approval
   await send(path + '/approve', { revision: shown.revision, summary_sha256: shown.summary_sha256 }, { cookie })
   assert.equal(sql.prepare("SELECT count(*) AS n FROM doorplate_requests r JOIN doorplate_jobs j ON j.id=r.job_id WHERE j.ref='kay'").get().n, 0, 'a yes to the held call prepares nothing')
-  // The same again, later or with another day, changes nothing.
-  const before = sql.prepare('SELECT * FROM doorplate_optouts ORDER BY mark').all()
-  assert.deepEqual([(await write('stops.take', { stops: stops.slice(0, 3).map(row => ({ ...row, at: day(0) })) })).already, sql.prepare('SELECT * FROM doorplate_optouts ORDER BY mark').all()], [3, before])
+  // The same again, also with an earlier day, changes nothing.
+  const rows = () => sql.prepare('SELECT * FROM doorplate_optouts ORDER BY mark').all(), before = rows()
+  for (const at of [stops[0].at, day(2)]) assert.deepEqual([(await write('stops.take', { stops: stops.slice(0, 3).map(row => ({ ...row, at })) })).already, rows()], [3, before])
+  // Said again on a later day, it is handed on once more, because another tool may have got a yes in between. The first day stays on record.
+  const { mark } = await read('stops.read', {}), later = { ...stop('mara@example.invalid'), at: day(0), said_to: 'Phone' }
+  assert.equal((await write('stops.take', { stops: [later] })).taken, 1)
+  assert.deepEqual((await read('stops.read', { since: mark })).stops, [later])
+  assert.equal((await write('stops.take', { stops: [later] })).already, 1)
+  assert.deepEqual(rows().map(row => row.said_at), before.map(row => row.said_at))
   // What was said to another tool is not told to the owner as said here.
   assert.equal((await read('workspace.read', { since: day(6).slice(0, 10) })).came_since.times_someone_said_no, 0)
   assert.equal(await refused('stops.take', { stops: [{ email: 'a@example.invalid' }] }), 'invalid_arguments')
