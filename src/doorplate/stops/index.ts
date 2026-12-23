@@ -76,6 +76,14 @@ export async function askRelay(ctx: Context, email: string): Promise<string | nu
   return null
 }
 
+/** The address goes with an erasure, so the relay hears the stops behind these marks first. False when it could hear them soon and has not. */
+export async function toldBeforeErasure(ctx: Context, marks: string[]) {
+  if (!ctx.relay) return true
+  const { results } = await ctx.db.prepare(`SELECT * FROM (${said}) WHERE email IS NOT NULL AND told IS NULL AND mark IN (SELECT value FROM json_each(?)) LIMIT ?`).bind(JSON.stringify(marks), STOPS_AT_ONCE).all<Row>()
+  const answer = results.length ? await ctx.relay.tell(results.map(view)) : null
+  return !answer || !('problem' in answer) || !['unreachable', 'wait'].includes(answer.problem)
+}
+
 /** Tell the relay every stop it has not heard from here. A stop counts as told only once the relay has answered. */
 export async function tellRelay(ctx: Context, address: string) {
   if (!ctx.relay) return
