@@ -9,6 +9,8 @@ import { autonomousPolicy, heldPolicy } from './agent-signing.mjs'
 import { code, done, installation } from './agent-installation.mjs'
 
 const url = 'https://maps.google.example/ashby', day = days => new Date(Date.now() - days * 86_400_000).toISOString()
+/** Stored rows as text, without random ids and digests: their hex can contain any few digits, such as those of a phone number. */
+const written = rows => JSON.stringify(rows).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32,}/g, '')
 async function company(t) {
   const door = await installation(t)
   await door.adopt(autonomousPolicy())
@@ -180,10 +182,11 @@ test('the job tool gets nobody asked who said no, was erased, was left out by a 
     assert.deepEqual(await states(), { A: 'opted_out', B: 'opted_out', C: 'to_send', D: 'opted_out' })
   })
   await story('an erased person does not come back with name and contact', async ({ send, states, write, sql }) => {
-    await all(send, [finished('1', 'A', 'dee')])
-    await write('person.erase', { email: 'dee@example.invalid' })
-    await all(send, [finished('2', 'B', 'dee', { phone: '07700 900111' }), finished('3', 'C', 'dee', { phone: '07700 900111' }, { email: undefined })])
-    assert.doesNotMatch(JSON.stringify(sql.prepare('SELECT * FROM doorplate_jobs').all()), /dee|900111/)
+    await all(send, [finished('1', 'A', 'wyn')])
+    assert.match(written(sql.prepare('SELECT * FROM doorplate_jobs').all()), /wyn/)
+    await write('person.erase', { email: 'wyn@example.invalid' })
+    await all(send, [finished('2', 'B', 'wyn', { phone: '07700 900111' }), finished('3', 'C', 'wyn', { phone: '07700 900111' }, { email: undefined })])
+    assert.doesNotMatch(written(sql.prepare('SELECT * FROM doorplate_jobs').all()), /wyn|900111/)
     const { A, ...later } = await states()
     assert.deepEqual([A, later], ['erased', { B: 'opted_out', C: 'opted_out' }])
   })
@@ -253,6 +256,24 @@ test('the weekly message tells what came, what was there before and what nobody 
   assert.deepEqual([all.reviews_came.length, all.older_reviews_recorded], [1, 1])
 })
 
+test('two reads of an unchanged record are the same all day, and the week to report starts on the company\'s day', async t => {
+  // One minute before midnight in Brisbane, which is ten hours ahead of UTC all year.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day(-1).slice(0, 10) + 'T13:59:00Z') })
+  const date = days => day(-days).slice(0, 10)
+  const { read, write } = await company(t)
+  const days = answer => [answer.today, answer.report.match(/\{"since":"([^"]+)"\}/)[1]]
+  const first = await read('workspace.read', {})
+  assert.deepEqual(days(first), [date(0), date(-7)])
+  t.mock.timers.tick(1)
+  assert.deepEqual(await read('workspace.read', {}), first)
+  await write('fact.save', { time_zone: 'Australia/Brisbane', source: 'Owner' })
+  assert.deepEqual(days(await read('workspace.read', {})), [date(0), date(-7)])
+  t.mock.timers.tick(60_000)
+  const morning = await read('workspace.read', {})
+  assert.deepEqual(days(morning), [date(1), date(-6)])
+  assert.equal((await read('workspace.read', { since: days(morning)[1] })).came_since.since, date(-6))
+})
+
 test('erasing a person leaves nothing that names them, and they are still never asked', async t => {
   const { write, refused, sql, listing_id, env, adopt, tool } = await company(t)
   const job = ref => ({ ref, finished_on: day(3).slice(0, 10), name: 'Jonquil Pereira', email: 'jonquil@example.invalid', phone: '07700 900123', what: 'Swept at 9 Larch Row' })
@@ -277,9 +298,9 @@ test('erasing a person leaves nothing that names them, and they are still never 
   assert.deepEqual([again.new.length, again.already_on_record], [0, 1])
   assert.equal(sql.prepare("SELECT count(*) AS n FROM doorplate_readings WHERE copy LIKE '%Mara L.: Quick and clean.%'").get().n, 1)
   for (const { name } of sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'doorplate_%'").all()) {
-    assert.doesNotMatch(JSON.stringify(sql.prepare(`SELECT * FROM ${name}`).all()), /jonquil|pereira|larch|900123/i, name)
+    assert.doesNotMatch(written(sql.prepare(`SELECT * FROM ${name}`).all()), /jonquil|pereira|larch|900123/i, name)
   }
-  const doors = sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'agent_door_%'").all().filter(({ name }) => /jonquil|pereira|larch|900123/i.test(JSON.stringify(sql.prepare(`SELECT * FROM ${name}`).all())))
+  const doors = sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'agent_door_%'").all().filter(({ name }) => /jonquil|pereira|larch|900123/i.test(written(sql.prepare(`SELECT * FROM ${name}`).all())))
   assert.deepEqual(doors, [])
   await write('job.record', { ...job('B'), finished_on: day(2).slice(0, 10), email: undefined, phone: '+44 7700 900123' })
   assert.equal(await refused('request.prepare', { ref: 'B' }), 'opted_out')
