@@ -76,6 +76,7 @@ try {
     await page.locator('li',{has:page.getByRole('heading',{name:ref})}).getByText('Prepare the request').click()
     await fill(act('request.prepare').first(),{personal_line:'We swept the two flues.'})
     await page.getByText('May be sent. Checked now.').waitFor()
+    await page.getByText('Send to real customers only from an installation they can reach.').waitFor()
     const words = await page.locator('#text').textContent()
     await show('request',width)
     await fill(act('request.record'),{outcome:'sent',evidence:'Message id <1@mail.example.invalid>'})
@@ -112,6 +113,33 @@ try {
     await open('/app'); await show('overview',width)
     console.log('Facts, listing, correction, request, review, answer, numbers, opt-out and erasure passed at',width)
   }
+  // The owner lets an agent in from the overview, without a Business or mail, and stops it.
+  const makeKey = async access => {
+    await open('/app')
+    await page.getByRole('link',{name:'Let your own agent in'}).click()
+    await page.getByLabel('Name of the agent').fill(access)
+    await page.locator(`input[name="access"][value="${access}"]`).check()
+    await page.getByRole('button',{name:'Make key'}).click()
+    await page.getByRole('heading',{name:'Your key is ready'}).waitFor()
+    return {address:await page.locator('#key-address').textContent(),token:await page.locator('#key-token').textContent()}
+  }
+  const call = async ({address,token},name,args={}) => {
+    const response = await fetch(address,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json',accept:'application/json, text/event-stream'},
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'doorplate.'+name,arguments:args}})})
+    return response.status === 200 && !(await response.json()).result.isError ? 'done' : response.status
+  }
+  const look = await makeKey('look'), work = await makeKey('work'), fact = {category:'Chimney sweep',source:'Owner'}
+  assert.equal(await call(look,'workspace.read'),'done')
+  assert.equal(await call(look,'fact.save',{...fact,idempotency_key:'look'}),403)
+  assert.equal(await call(work,'fact.save',{...fact,idempotency_key:'work'}),'done')
+  await open('/agents/keys')
+  page.once('dialog',dialog => dialog.accept())
+  await page.getByRole('button',{name:'Stop work'}).click()
+  await page.getByRole('button',{name:'Stop work'}).waitFor({state:'detached'})
+  await page.getByRole('button',{name:'Stop look'}).waitFor()
+  assert.equal(await call(work,'workspace.read'),401)
+  assert.equal(await call(look,'workspace.read'),'done')
+  console.log('Own keys passed: look reads only, work writes, a stopped key is refused and the other goes on')
   rer('dev','--stop')
   const plan=rer('deploy','--dry-run','--json').trim().split('\n')
     .map(line=>JSON.parse(line)).find(event=>event.event==='result')

@@ -51,6 +51,7 @@ const journey = [
   ['reply.record_live', { review_id: from('review.read', '/reviews/0/review_id'), read_at: '2026-03-08T09:00:00Z', read_by: 'Agent', posted_at: '2026-03-07', text: 'Thank you, Mara.', copy: 'Mara L. Response from the owner: Thank you, Mara.' }, ['standard']],
   ['enquiry.record', { site: 'google', month: '2026-03', number: 14, source: 'Owner\'s call log' }, ['standard']],
   ['number.read', { months: 12 }, ['standard']],
+  ['outside.list', { since: '2026-03-01T00:00:00Z' }, ['standard']],
   ['person.erase', { email: 'someone@example.invalid' }, ['destructive', 'sensitive']],
 ].map(([name, args, classes, id = name]) => ({ id, tool: 'doorplate.' + name, args, expect: classes.map(risk => ({ class: risk })) }))
 
@@ -61,10 +62,10 @@ test('the committed agent surface is the one the tools declare', () => {
 })
 
 test('roles, scopes, Pause, policy, approval and Stop hold for every call', async t => {
-  const { adopt, tool, call, send, cookie, sql } = await installation(t)
+  const { adopt, tool, call, send, cookie, open, sql } = await installation(t)
   await adopt(autonomousPolicy())
   const { tools } = await call('tools/list')
-  assert.equal(tools.length, 28)
+  assert.equal(tools.length, 29)
   const editor = installEditor(sql)
   const facts = { name: 'Ashby Chimney Sweeps', source: 'Owner', idempotency_key: 'facts' }
   assert.equal((await tool('fact.save', facts, { scope: 'doorplate:facts:read' })).status, 403)
@@ -77,7 +78,9 @@ test('roles, scopes, Pause, policy, approval and Stop hold for every call', asyn
   await send('/agents/api/pause', { paused: true }, { cookie })
   assert.equal(code(await tool('fact.save', { ...facts, idempotency_key: 'paused' })), 'agents_paused')
   assert.equal(sql.prepare('SELECT count(*) AS n FROM doorplate_facts').get().n, 1)
-  await send('/agents/api/pause', { paused: false }, { cookie })
+  // The claim shows who holds the installation, not that the owner is here. It pauses, and it lets nobody go on.
+  assert.equal((await (await send('/agents/api/pause', { paused: false }, { cookie })).json()).code, 'person_proof_required')
+  await send('/agents/api/pause', { paused: false }, { cookie: await open() })
   const policy = autonomousPolicy()
   policy.rules.push({ id: 'no-contacts', class: 'sensitive', do: 'blocked' })
   await adopt(policy)
@@ -90,7 +93,8 @@ test('roles, scopes, Pause, policy, approval and Stop hold for every call', asyn
 
 test('a person has 30 days to say yes, and a yes prepares the message once', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
-  const { adopt, tool, send, cookie, sql, context } = await installation(t)
+  const { adopt, tool, send, open, sql, context } = await installation(t)
+  let cookie = await open()
   const DAY = 86400000
   await adopt(autonomousPolicy())
   done(await tool('listing.save', { site: 'google', url: page, review_url: page + '/review', ownership: 'claimed', evidence: 'The owner showed the profile editor.', seen_at: '2026-03-04T10:00:00Z', idempotency_key: 'listing' }))
@@ -126,8 +130,10 @@ test('a person has 30 days to say yes, and a yes prepares the message once', asy
   t.mock.timers.tick(28 * DAY)
   await adopt(held)
   assert.equal(pending(await ask('A')).id, month.id)
-  // Two yeses at once: one runs it, the other finds it running or done. A later yes changes nothing.
-  for (const state of await Promise.all([month.yes(), month.yes()])) assert.match(state, /^execut(ed|ing)$/)
+  // Two yeses at once: one runs it, the other finds it running, done or just decided. A later yes changes nothing.
+  const both = await Promise.all([month.yes(), month.yes()])
+  assert.ok(both.includes('executed'), both.join())
+  for (const state of both) assert.match(state, /^(executed|executing|approval_conflict)$/)
   assert.equal(await month.yes(), 'executed')
   const receipt = (await ask('A'))._meta['com.runeditrun/receipt']
   assert.equal(receipt.approval_id, month.id)
@@ -140,6 +146,7 @@ test('a person has 30 days to say yes, and a yes prepares the message once', asy
   await adopt(blocked)
   assert.equal(await forbidden.yes(), 'refused')
   t.mock.timers.tick(2 * DAY)
+  cookie = await open()
   await adopt(held)
   assert.equal(await late.yes(), 'approval_expired')
   assert.equal(code(await ask('B')), 'approval_expired')

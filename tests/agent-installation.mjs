@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
 import { accessToken, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
 import { createAuthHandler } from '../src/modules/operator-auth/index.mjs'
+import { ownerSigninDigest } from '../src/modules/operator-auth/owner-signin-grant.mjs'
 
 // Resolve the intact foundation's bundler-style imports under Node stripping.
 const foundation = registerHooks({
@@ -79,6 +80,18 @@ const done = result => {
   return result.structuredContent
 }
 
+/** An owner on their own computer: no Business, no mail, only the claim that setup gives them. */
+async function alone(t) {
+  const { sql, db } = database(t)
+  const env = { DB: db, AUTH_ORIGIN: origin, OWNER_EMAIL: email, MAIL_PROVIDER: 'none', SETUP_TOKEN: crypto.randomUUID(), SESSION_SECRET: crypto.randomUUID() }
+  const req = (path, { method = 'GET', body, ...headers } = {}) => new Request(origin + path, { method: body === undefined ? method : method === 'GET' ? 'POST' : method, body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.1', ...headers } })
+  const claim = await createAuthHandler(operatorAuth(env))(req('/auth/bootstrap', { body: { token: env.SETUP_TOKEN, displayName: 'Ines Ashby' } }))
+  assert.equal(claim.status, 303)
+  const cookie = claim.headers.get('set-cookie').split(';')[0]
+  return { sql, db, env, cookie, web: request => doorplate(request, env), fetch: (path, options) => doorplate(req(path, options), env) }
+}
+
 async function installation(t, file) {
   const { sql, db } = database(t, file)
   const key = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
@@ -106,6 +119,21 @@ async function installation(t, file) {
   assert.equal((await doorplate(req('/api/rer/business-settings', { settings }), env)).status, 200)
 
   const send = (path, body, headers) => agentResponse(req(path, body, headers), env)
+  /** The owner presses Open in the Business, which signs that it is them. Only such a session decides. */
+  async function open() {
+    const id = 'business_open:' + crypto.randomUUID(), token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url'), now = Date.now(), iat = seconds()
+    sql.prepare(`INSERT INTO oa_business_opens(id,token_hash,operator_id,operator_version,created_at,expires_at,issuer_origin,tool_origin)
+      SELECT ?,?,id,version,?,?,?,? FROM oa_operators WHERE role='owner'`).run(id, await ownerSigninDigest(token), now, now + 60_000, signer.issuer, origin)
+    const signed = await signJws(signer.privateKey, signer.kid, 'rer-business-open+jwt', { v:1, iss:signer.issuer, aud:origin, installationId:signer.installationId, sub:subject, jti:id, iat, exp:iat+60 })
+    const post = (path, from, fields, cookie = '') => createAuthHandler(operatorAuth(env))(new Request(origin + path, { method: 'POST', body: new URLSearchParams({ ...fields, signed }),
+      headers: { origin: from, cookie, 'cf-connecting-ip': '192.0.2.1', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' } }))
+    const cookies = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    const page = await post('/auth/business-open', signer.issuer, { token })
+    assert.equal(page.status, 200)
+    const opened = await post('/auth/owner-signin', origin, { businessOpen: id }, cookies(page))
+    assert.equal(opened.status, 303)
+    return cookies(opened)
+  }
   const context = { signer, origin, business, person: { sub: subject, email }, surface: { specialist: 'reputation', tools: [] },
     agentId: 'workflow-agent', consent: 'consent', revision: 0, seq: 0 }
   const adopt = async (document, options) => {
@@ -115,7 +143,7 @@ async function installation(t, file) {
     Object.assign(context, { revision: envelope.payload.revision, seq: envelope.payload.seq })
   }
   const call = async (method, params, overrides) => {
-    const scope = 'doorplate:workspace:read doorplate:rules:read doorplate:rules:write doorplate:facts:read doorplate:facts:write doorplate:listings:read doorplate:listings:write doorplate:requests:read doorplate:requests:write doorplate:people:write doorplate:people:manage doorplate:reviews:read doorplate:reviews:write doorplate:numbers:read doorplate:numbers:write'
+    const scope = 'doorplate:workspace:read doorplate:rules:read doorplate:rules:write doorplate:facts:read doorplate:facts:write doorplate:listings:read doorplate:listings:write doorplate:requests:read doorplate:requests:write doorplate:people:write doorplate:people:manage doorplate:reviews:read doorplate:reviews:write doorplate:numbers:read doorplate:numbers:write events:read'
     const bearer = await accessToken(context, { scope, ...overrides })
     const response = await send('/mcp', { jsonrpc: '2.0', id: 1, method, params }, { authorization: 'Bearer ' + bearer })
     const payload = await response.json()
@@ -124,7 +152,7 @@ async function installation(t, file) {
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'doorplate.' + name, arguments: args, _meta, requestState }, overrides)
   const get = (path, headers) => doorplate(req(path, undefined, headers), env)
   const web = request => doorplate(request, env)
-  return { send, adopt, tool, call, cookie, sql, env, get, web, context }
+  return { send, adopt, tool, call, cookie, open, sql, env, get, web, context }
 }
 
 function installEditor(sql) {
@@ -136,4 +164,4 @@ function installEditor(sql) {
   return {email:editorEmail,sub:'editor-subject',act:{sub:'editor-agent',name:'Editor agent'}}
 }
 
-export { installation, installEditor, origin, agentSurface, code, done }
+export { alone, installation, installEditor, origin, agentSurface, code, done }
