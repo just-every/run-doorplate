@@ -47,11 +47,18 @@ test('an owner without a Business and without mail lets an agent in, says yes, s
   const approval = pending(await call(work, 'job.record', job))
   const jobs = () => owner.sql.prepare('SELECT count(*) AS n FROM doorplate_jobs').get().n
   assert.equal(jobs(), 0)
+  // The overview speaks to the owner, and says that the agent waits. The agent keeps its own words.
+  const overview = async () => (await owner.fetch('/app', { cookie: owner.cookie })).text()
+  assert.match(await overview(), /href="\/agents">Answer a request from your agent</)
+  assert.match(await overview(), /Confirm what is right: name/)
+  assert.doesNotMatch(await overview(), /the owner/)
+  assert.ok((await call(look, 'workspace.read')).structuredContent.next.some(step => step.do.startsWith('Ask the owner to confirm: name')))
   assert.equal((await owner.fetch(`/agents/api/approvals/${approval.id}/approve`, { authorization: 'Bearer ' + work.token, cookie: owner.cookie, body: {} })).status, 403)
   const shown = (await person('/agents/api/approvals/' + approval.id)).body.approval
   const yes = await person(`/agents/api/approvals/${approval.id}/approve`, { revision: shown.revision, summary_sha256: shown.summary_sha256 })
   assert.equal(yes.body.approval?.state, 'executed', JSON.stringify(yes.body))
   assert.equal(jobs(), 1)
+  assert.doesNotMatch(await overview(), /from your agent/)
 
   // Pause stops both. Stop ends one key at once and what it asked for with it. The other goes on.
   await person('/agents/api/pause', { paused: true })

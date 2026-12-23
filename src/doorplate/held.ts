@@ -66,6 +66,10 @@ export async function closeHeldCalls(ctx: Context, subject: Subject) {
   return { statements, closed: approvals.length }
 }
 
+/** How many calls of agents wait for a yes or no. */
+export const waitingCalls = async (ctx: Context) => (await ctx.db.prepare(`SELECT count(*) AS n FROM agent_door_approvals
+  WHERE state='pending' AND json_extract(saved,'$.tombstone') IS NULL AND json_extract(saved,'$.expires_at')>?`).bind(ctx.now).first<number>('n'))!
+
 /** Decided calls keep no contact details longer than the jobs do. */
 export const expireHeld = (ctx: Pick<Context, 'db'>, before: string) => ctx.db.prepare(`UPDATE agent_door_approvals SET saved=json_remove(saved,'$.args.name','$.args.email','$.args.phone')
   WHERE state<>'executing' AND json_extract(saved,'$.expires_at')<? AND json_extract(saved,'$.tool') GLOB 'doorplate.*'

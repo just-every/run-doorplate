@@ -6,7 +6,10 @@ import { e, type View, page, pill, stars, unknown, whenIn } from './shell.ts'
 
 type All = Awaited<ReturnType<typeof overview>>
 
-export function overviewPage(view: View, all: All) {
+/** `waiting`: how many calls of agents wait for the owner. */
+export function overviewPage(view: View, all: All, waiting: number) {
+  const steps = [...(waiting ? [{ do: `Answer ${waiting === 1 ? 'a request' : `${waiting} requests`} from your agent`, why: 'It waits for your yes or no. Nothing happens until you answer.', app: '/agents' }] : []),
+    ...all.steps.map(step => view.owner ? { ...step, ...step.you } : step)]
   const when = whenIn(view.zone)
   const open = all.compared.differences.filter(row => row.state !== 'submitted'), found = all.listings.filter(row => row.state === 'found')
   const asked = all.jobs.filter(job => job.requests.some(row => ['sent', 'handed_over'].includes(row.outcome))).length
@@ -18,7 +21,7 @@ export function overviewPage(view: View, all: All) {
 <a class="tile" href="/app/listings"><span class="soft">Listings</span><b>${found.length}</b><span class="soft">${all.listings.length ? open.length ? `${open.length} to correct` : 'no known difference' : 'none on record'}</span></a>
 <a class="tile" href="/app/requests"><span class="soft">Jobs asked</span><b>${all.jobs.length ? `${asked} of ${all.jobs.length}` : '0'}</b><span class="soft">${all.jobs.length ? `${notAsked} not asked yet` : 'no job on record'}</span></a>
 <a class="tile" href="/app/reviews"><span class="soft">Reviews</span><b>${all.reviews.length}</b><span class="soft">${all.reviews.length ? `${fresh} new, ${answered} answered` : 'none on record'}</span></a></div>`
-  const next = all.steps.length ? `<ol class="list">${all.steps.slice(0, 7).map((step, at) => `<li class="step"><span>${at + 1}</span><div><a href="${step.app}">${e(step.do)}</a><div class="soft">${e(step.why)}</div></div></li>`).join('')}</ol>`
+  const next = steps.length ? `<ol class="list">${steps.slice(0, 7).map((step, at) => `<li class="step"><span>${at + 1}</span><div><a href="${step.app}">${e(step.do)}</a><div class="soft">${e(step.why)}</div></div></li>`).join('')}</ol>`
     : '<p class="empty">Nothing is waiting. Read the listings again in a few weeks.</p>'
   const listings = all.listings.length ? `<ul class="list">${all.listings.map(row => {
     const wrong = open.filter(item => item.listing_id === row.id).length, sent = all.compared.differences.some(item => item.listing_id === row.id && item.state === 'submitted')

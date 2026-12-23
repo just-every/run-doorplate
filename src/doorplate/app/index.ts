@@ -1,6 +1,7 @@
 import { commands, type CommandName } from '../commands.ts'
 import { compare } from '../compare.ts'
 import { type Fact, currentFacts, fields, readFacts } from '../facts.ts'
+import { waitingCalls } from '../held.ts'
 import { jobTool } from '../job-tool.ts'
 import { listings, readListings, requireListing } from '../listings.ts'
 import { type Command, type Context, Invalid } from '../model.ts'
@@ -73,7 +74,7 @@ export async function app(ctx: Context, request: Request, brand: string, role: '
   const reviews = await reviewLines(ctx)
   const view: View = { brand, owner, person: ctx.actor, url, now: ctx.now, newReviews: reviews.filter(row => row.state === 'new').length, zone: await companyZone(ctx.db) }
   switch (path) {
-    case '/app': return html(overviewPage(view, await overview(ctx)))
+    case '/app': return html(overviewPage(view, await overview(ctx), owner ? await waitingCalls(ctx) : 0))
     case '/app/facts': {
       const history = (await Promise.all(fields.map(field => readFacts(ctx, { field })))).flatMap(row => row.history as Fact[])
       return html(factsPage(view, await currentFacts(ctx), history))
