@@ -364,7 +364,7 @@ test('a thousand strangers can say stop at once, and nobody who said it later is
 })
 
 test('an installation that sends through the company\'s mail relay tells it every stop and asks before a letter', async t => {
-  const door = await company(t), { write, read, env } = door
+  const door = await company(t), { write, refused, read, env } = door
   // This one was recorded by an earlier version, which kept the words alone.
   await write('job.record', mail('before'))
   await write('optout.record', { email: 'before@example.invalid', said_at: day(2), evidence: 'At the counter.' })
@@ -372,9 +372,9 @@ test('an installation that sends through the company\'s mail relay tells it ever
   const mara = await ready(door, 'mara'), kay = await ready(door, 'kay')
   Object.assign(env, { MAIL_PROVIDER: 'rer', MAIL_RELAY_URL: 'https://relay.example/api/managed-mail/send', MAIL_API_KEY: 'made-up' })
   const told = [], stopped = [{ email: 'mara@example.invalid', at: day(1) }]
-  let up = false
+  let up = false, status = 503
   t.mock.method(globalThis, 'fetch', async (url, { body }) => {
-    if (!up) return new Response(null, { status: 503 })
+    if (!up) return new Response(null, { status })
     const given = JSON.parse(body), [, path] = /^https:\/\/relay\.example\/api\/managed-mail\/outside\/(.+)$/.exec(url)
     if (path === 'opt-outs') { told.push(...given.opt_outs.map(row => row.email)); return Response.json({ invalid: [] }) }
     const hits = stopped.filter(row => given.emails.includes(row.email))
@@ -382,9 +382,21 @@ test('an installation that sends through the company\'s mail relay tells it ever
   })
   // While the relay is silent nobody can tell, so nothing is handed out and nothing counts as told.
   await tellStops(env)
-  const silent = await read('request.read', { request_id: kay })
-  assert.deepEqual([silent.may_send, silent.text], [false, undefined])
-  assert.match(silent.reason, /does not answer/)
+  const silent = async why => {
+    const request = await read('request.read', { request_id: kay })
+    assert.deepEqual([request.may_send, request.to, request.text], [false, null, undefined])
+    assert.match(request.reason, why)
+  }
+  await silent(/does not answer/)
+  for (const [code, why] of [[429, /too busy/], [401, /does not accept the key/], [404, /check the mail settings/]]) { status = code; await silent(why) }
+  // Settings that reach no relay do not mean that nobody stopped.
+  const address = env.MAIL_RELAY_URL
+  env.MAIL_RELAY_URL = ''
+  await silent(/check the mail settings/)
+  Object.assign(env, { MAIL_RELAY_URL: address })
+  // The address goes with an erasure, so that waits until the relay has heard the stop.
+  status = 503
+  assert.equal(await refused('person.erase', { email: 'before@example.invalid' }), 'conflict')
   up = true
   await tellStops(env)
   await tellStops(env)
@@ -394,6 +406,7 @@ test('an installation that sends through the company\'s mail relay tells it ever
   await write('stops.take', { stops: [stop('kay@example.invalid')] })
   await tellStops(env)
   assert.deepEqual(told, ['before@example.invalid', 'kay@example.invalid'], 'a stop the relay named is not told back')
+  await write('person.erase', { email: 'before@example.invalid' })
 })
 
 test('erasing a person leaves nothing that names them, and they are still never asked', async t => {

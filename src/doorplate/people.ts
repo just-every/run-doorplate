@@ -3,6 +3,7 @@ import { closeHeldCalls, expireHeld } from './held.ts'
 import { type Context, type Input, Invalid, daysAfter, erased, fingerprint, instant, occursIn, probe, sha256, squash, strike, text, wordCount } from './model.ts'
 import { stopAddress } from './stops/company-stops.ts'
 import { type Note, apart, asNote, lastNumber, linkUsed, noteOf, part, ways } from './stops/note.ts'
+import { toldBeforeErasure } from './stops/index.ts'
 import { type Entry, markStatements, optOut } from './stops/record.ts'
 import { write } from './write.ts'
 
@@ -178,6 +179,7 @@ export async function erasePerson(ctx: Context, input: Input) {
   const byContact = ['email', 'phone', 'request_id', 'job_id'].some(key => input[key] !== undefined)
   const given = byContact ? await person(ctx, input) : named ? named.job_id ? await person(ctx, { job_id: named.job_id }) : null : await person(ctx, input)
   const { jobs, all, fresh } = given ? await linked(ctx, given) : { jobs: [], all: [], fresh: [] }
+  if (!await toldBeforeErasure(ctx, all)) throw new Invalid('This person told the company to stop writing, and its mail relay has not heard it yet: it does not answer just now. Without the address nobody could tell it any more, so nothing was erased.', 'conflict', 'Call doorplate.person.erase again in a few minutes.')
   const ids = JSON.stringify(jobs.map(job => job.id))
   const matched = (await ctx.db.prepare(`SELECT ${columns} FROM doorplate_reviews WHERE job_id IN (SELECT value FROM json_each(?))`).bind(ids).all<Written>()).results
   const reviews = [...matched, ...(named && !matched.some(row => row.id === named.id) ? [named] : [])].filter(row => !row.erased_at)

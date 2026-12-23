@@ -97,7 +97,7 @@ Opt-outs are never deleted. The database refuses it. After you restore an archiv
 
 With a stop that holds for the whole company, the opt-out also keeps the email address, because the other tools need it to recognise the person. It is removed 365 days after it was recorded, and at once when the person is erased. The one-way mark stays.
 
-If `MAIL_PROVIDER` is `rer`, Doorplate tells the relay at `MAIL_RELAY_URL` who said stop, after each change and once an hour, and asks it before a request to an email address is read as ready to send. If the relay does not answer or refuses the key, the request says so and is not ready. Without the relay nothing is told or asked, and an agent carries the stops with `doorplate.stops.read` and `doorplate.stops.take`.
+If `MAIL_PROVIDER` is `rer`, Doorplate tells the relay at `MAIL_RELAY_URL` who said stop, after each change and once an hour, and asks it before a request to an email address is read as ready to send. If the relay cannot say it, because it does not answer, asks to wait, refuses the key or is not where the settings say, the request says so and is not ready. An erasure waits while the relay does not answer and has not heard this person's stop. Without the relay nothing is told or asked, and an agent carries the stops with `doorplate.stops.read` and `doorplate.stops.take`.
 
 ## Undo an update
 
