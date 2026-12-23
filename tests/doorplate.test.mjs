@@ -1,12 +1,14 @@
 // The promises a business would notice breaking, through the agent door on a real local store.
 import assert from 'node:assert/strict'
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { test } from 'node:test'
 import { withFirstRun } from '@runeditrun/rer/modules/first-run'
 import { applyAnswers, setupHints } from '../src/doorplate/first-run.ts'
 import { expireContacts } from '../src/doorplate/people.ts'
 import { autonomousPolicy, heldPolicy } from './agent-signing.mjs'
 import { code, done, installation } from './agent-installation.mjs'
+
+const { tellStops } = await import('../src/doorplate/http.ts')
 
 const url = 'https://maps.google.example/ashby', day = days => new Date(Date.now() - days * 86_400_000).toISOString()
 /** Stored rows as text, without random ids and digests: their hex can contain any few digits, such as those of a phone number. */
@@ -272,6 +274,126 @@ test('two reads of an unchanged record are the same all day, and the week to rep
   const morning = await read('workspace.read', {})
   assert.deepEqual(days(morning), [date(1), date(-6)])
   assert.equal((await read('workspace.read', { since: days(morning)[1] })).came_since.since, date(-6))
+})
+
+const mail = (who, extra) => ({ ref: who, finished_on: day(3).slice(0, 10), name: who, email: `${who}@example.invalid`, ...extra })
+const stop = (email, extra) => ({ email, at: day(1), said_to: 'Newsletter, the link in a letter', ...extra })
+/** A finished job with its request prepared and ready to send. */
+const ready = async (door, who, extra) => {
+  await door.write('job.record', mail(who, extra))
+  return (await door.write('request.prepare', { ref: who })).request_id
+}
+
+test('who said stop to another tool gets no request, also not one that waits already', async t => {
+  const door = await company(t), { write, refused, read, sql, adopt, tool, cookie, send } = door
+  const mara = await ready(door, 'mara'), jan = await ready(door, 'jan', { email: 'jan@köln.example' })
+  // An earlier version marked this address as it was typed.
+  const typed = createHash('sha256').update(`${sql.prepare('SELECT salt FROM doorplate_salt').get().salt}:email:jan@köln.example`).digest('hex')
+  sql.prepare("UPDATE doorplate_jobs SET email_mark=? WHERE ref='jan'").run(typed)
+  // One call to prepare another waits for a person.
+  await write('job.record', mail('kay'))
+  await adopt(heldPolicy())
+  const waits = await tool('request.prepare', { ref: 'kay', idempotency_key: 'waits' })
+  const approval = waits._meta['com.runeditrun/approval'] ?? waits._meta['com.runeditrun/error'].approval
+  await adopt(autonomousPolicy())
+  const stops = [stop('Mara <MARA@Example.invalid>'), stop('mailto:jan@xn--kln-sna.example'), stop('kay@example.invalid'), stop('nobody'), stop('x@example.invalid', { at: 'spring' })]
+  assert.deepEqual(await write('stops.take', { stops }), { taken: 3, already: 0, newer_yes: [], unreadable: [{ row: 3, why: 'address' }, { row: 4, why: 'day' }] })
+  for (const request_id of [mara, jan]) {
+    const request = await read('request.read', { request_id })
+    assert.deepEqual([request.may_send, request.to, request.text], [false, null, undefined])
+    assert.match(request.reason, /opted out on .+ \(Newsletter, the link in a letter\)/)
+  }
+  const path = '/agents/api/approvals/' + approval.id, shown = (await (await send(path, undefined, { cookie })).json()).approval
+  await send(path + '/approve', { revision: shown.revision, summary_sha256: shown.summary_sha256 }, { cookie })
+  assert.equal(sql.prepare("SELECT count(*) AS n FROM doorplate_requests r JOIN doorplate_jobs j ON j.id=r.job_id WHERE j.ref='kay'").get().n, 0, 'a yes to the held call prepares nothing')
+  // The same again, later or with another day, changes nothing.
+  const before = sql.prepare('SELECT * FROM doorplate_optouts ORDER BY mark').all()
+  assert.deepEqual([(await write('stops.take', { stops: stops.slice(0, 3).map(row => ({ ...row, at: day(0) })) })).already, sql.prepare('SELECT * FROM doorplate_optouts ORDER BY mark').all()], [3, before])
+  // What was said to another tool is not told to the owner as said here.
+  assert.equal((await read('workspace.read', { since: day(6).slice(0, 10) })).came_since.times_someone_said_no, 0)
+  assert.equal(await refused('stops.take', { stops: [{ email: 'a@example.invalid' }] }), 'invalid_arguments')
+})
+
+test('a thousand strangers can say stop at once, and nobody who said it later is missed', async t => {
+  const door = await company(t), { write, refused, read, web } = door
+  const old = Array.from({ length: 1000 }, (_, i) => stop(`old${i}@example.invalid`, { at: '2024-05-01', said_to: 'The list of the former tool' }))
+  const first = await write('stops.take', { stops: old, since: '' })
+  assert.deepEqual([first.taken, first.stops, first.more, first.address_unknown], [1000, [], false, 0])
+  await write('job.record', mail('old7'))
+  assert.equal(await refused('request.prepare', { ref: 'old7' }), 'opted_out')
+  // Everything comes in pages, in the order Doorplate learned of it.
+  await write('optout.record', { email: 'Counter@example.invalid', said_at: '2023-01-01T09:00:00Z', evidence: 'At the counter.' })
+  const page = await read('stops.read', {}), rest = await read('stops.read', { since: page.mark })
+  assert.deepEqual([page.stops.length, page.more, page.stops[0]], [1000, true, { ...old[0], at: '2024-05-01T23:59:59.999Z' }])
+  assert.deepEqual([rest.stops, rest.more], [[{ email: 'counter@example.invalid', at: '2023-01-01T09:00:00.000Z', said_to: 'Doorplate, told to the company' }], false])
+  assert.deepEqual((await read('stops.read', { since: rest.mark })).stops, [])
+  // A number has no address to hand on, so it is counted. Once an address is known beside it, it is handed on.
+  await write('optout.record', { phone: '07700 900555', said_at: day(1), evidence: 'By phone.' })
+  const counted = await read('stops.read', { since: rest.mark })
+  assert.deepEqual([counted.stops, counted.address_unknown], [[], 1])
+  await write('job.record', mail('phoned', { phone: '+44 7700 900555' }))
+  const known = await read('stops.read', { since: counted.mark })
+  assert.deepEqual([known.stops.map(row => row.email), known.address_unknown], [['phoned@example.invalid'], 0])
+  // The link asks about reviews. Only who wants no letters at all is kept from the company's other letters.
+  const { text } = await read('request.read', { request_id: await ready(door, 'mara') }), link = text.match(/https:\S+\/stop\/\w+/)[0]
+  const click = async path => (await web(new Request(link + path, { method: 'POST' }))).text()
+  await click('')
+  assert.deepEqual((await read('stops.read', { since: known.mark })).stops, [])
+  assert.match(await click('?all=1'), /no other letters/)
+  assert.deepEqual((await read('stops.read', { since: known.mark })).stops.map(row => [row.email, row.said_to]), [['mara@example.invalid', 'Doorplate, the stop link in a review request']])
+  // One call takes and brings, without what it was just given.
+  const round = await write('stops.take', { stops: [stop('new@example.invalid')], since: known.mark })
+  assert.deepEqual([round.taken, round.stops.map(row => row.email)], [1, ['mara@example.invalid']])
+  // An erased person is on no list and in no kept answer, still gets nothing, and does not come back.
+  await write('person.erase', { email: 'mara@example.invalid' })
+  await write('person.erase', { email: 'counter@example.invalid' })
+  const { sql } = door
+  for (const { name } of sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'agent_door_%' OR name LIKE 'doorplate_%')").all()) {
+    assert.doesNotMatch(written(sql.prepare(`SELECT * FROM ${name}`).all()), /mara@|counter@/i, name)
+  }
+  assert.equal((await write('stops.take', { stops: [stop('mara@example.invalid')] })).already, 1)
+  const all = [], pages = async since => { const next = await read('stops.read', since ? { since } : {}); all.push(...next.stops); return next.more ? pages(next.mark) : next }
+  assert.equal((await pages()).address_unknown, 2)
+  assert.deepEqual([all.length, all.some(row => /mara|counter/.test(row.email))], [1002, false])
+  // Kept addresses end after a year, and the person is still never asked.
+  sql.prepare("UPDATE doorplate_optouts SET recorded_at='2020-01-01T00:00:00.000Z'").run()
+  await expireContacts({ db: door.env.DB, origin: door.env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' })
+  assert.doesNotMatch(JSON.stringify(sql.prepare('SELECT * FROM doorplate_optouts').all()), /new@/)
+  await write('job.record', mail('new'))
+  assert.equal(await refused('request.prepare', { ref: 'new' }), 'opted_out')
+})
+
+test('an installation that sends through the company\'s mail relay tells it every stop and asks before a letter', async t => {
+  const door = await company(t), { write, read, env } = door
+  // This one was recorded by an earlier version, which kept the words alone.
+  await write('job.record', mail('before'))
+  await write('optout.record', { email: 'before@example.invalid', said_at: day(2), evidence: 'At the counter.' })
+  door.sql.prepare("UPDATE doorplate_optouts SET evidence='At the counter.'").run()
+  const mara = await ready(door, 'mara'), kay = await ready(door, 'kay')
+  Object.assign(env, { MAIL_PROVIDER: 'rer', MAIL_RELAY_URL: 'https://relay.example/api/managed-mail/send', MAIL_API_KEY: 'made-up' })
+  const told = [], stopped = [{ email: 'mara@example.invalid', at: day(1) }]
+  let up = false
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    if (!up) return new Response(null, { status: 503 })
+    const given = JSON.parse(body), [, path] = /^https:\/\/relay\.example\/api\/managed-mail\/outside\/(.+)$/.exec(url)
+    if (path === 'opt-outs') { told.push(...given.opt_outs.map(row => row.email)); return Response.json({ invalid: [] }) }
+    const hits = stopped.filter(row => given.emails.includes(row.email))
+    return Response.json({ opted_out: hits.map(row => row.email), opt_outs: hits })
+  })
+  // While the relay is silent nobody can tell, so nothing is handed out and nothing counts as told.
+  await tellStops(env)
+  const silent = await read('request.read', { request_id: kay })
+  assert.deepEqual([silent.may_send, silent.text], [false, undefined])
+  assert.match(silent.reason, /does not answer/)
+  up = true
+  await tellStops(env)
+  await tellStops(env)
+  assert.deepEqual(told, ['before@example.invalid'])
+  assert.equal((await read('request.read', { request_id: kay })).may_send, true)
+  assert.match((await read('request.read', { request_id: mara })).reason, /opted out on .+ \(The company’s mail relay\)/)
+  await write('stops.take', { stops: [stop('kay@example.invalid')] })
+  await tellStops(env)
+  assert.deepEqual(told, ['before@example.invalid', 'kay@example.invalid'], 'a stop the relay named is not told back')
 })
 
 test('erasing a person leaves nothing that names them, and they are still never asked', async t => {

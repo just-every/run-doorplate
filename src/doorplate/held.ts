@@ -11,7 +11,7 @@ const door: AgentArtifactMap = { artifacts: [
   { table: 'agent_door_access_revocations', columns: ['issuer', 'origin', 'business', 'installation_id', 'token_id', 'token_exp'], unrelated: other },
   { table: 'agent_door_agents', columns: ['id', 'name', 'specialist', 'sponsor', 'sponsor_name', 'revoked', 'window', 'requests', 'tombstone'], unrelated: other },
   { table: 'agent_door_audit', columns: ['sequence', 'id', 'at', 'agent', 'classes', 'row', 'evidence'], unrelated: other },
-  { table: 'agent_door_calls', columns: ['agent', 'key', 'digest', 'decision_id', 'created_at', 'state', 'outcome', 'expires_at'], unrelated: 'Answers of writes name no customer.' },
+  { table: 'agent_door_calls', columns: ['agent', 'key', 'digest', 'decision_id', 'created_at', 'state', 'outcome', 'expires_at'], unrelated: 'Only the answer of stops.take names customers, and person.erase takes each address out of it.' },
   { table: 'agent_door_events', columns: ['sequence', 'id', 'uri', 'event'], unrelated: other },
   { table: 'agent_door_installer_grants', columns: ['id', 'token_hash', 'request_jti', 'kid', 'agent', 'agent_name', 'job', 'scopes', 'sponsor', 'issued_at', 'expires_at', 'revoked_at', 'revoked_by', 'revoked_person'], unrelated: other },
   { table: 'agent_door_relay', columns: ['sequence', 'decision_id', 'business'], unrelated: other },
@@ -66,6 +66,7 @@ export async function closeHeldCalls(ctx: Context, subject: Subject) {
 }
 
 /** Decided calls keep no contact details longer than the jobs do. */
-export const expireHeld = (ctx: Pick<Context, 'db'>, before: string) => ctx.db.prepare(`UPDATE agent_door_approvals SET saved=json_remove(saved,'$.args.name','$.args.email','$.args.phone')
+export const expireHeld = (ctx: Pick<Context, 'db'>, before: string) => ctx.db.prepare(`UPDATE agent_door_approvals SET saved=json_remove(saved,'$.args.name','$.args.email','$.args.phone','$.args.stops'),
+    result=json_remove(result,'$.result.stops','$.result.newer_yes')
   WHERE state<>'executing' AND json_extract(saved,'$.expires_at')<? AND json_extract(saved,'$.tool') GLOB 'doorplate.*'
-    AND coalesce(json_extract(saved,'$.args.name'), json_extract(saved,'$.args.email'), json_extract(saved,'$.args.phone')) IS NOT NULL`).bind(before)
+    AND coalesce(json_extract(saved,'$.args.name'), json_extract(saved,'$.args.email'), json_extract(saved,'$.args.phone'), json_extract(saved,'$.args.stops')) IS NOT NULL`).bind(before)

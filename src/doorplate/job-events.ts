@@ -2,13 +2,14 @@
 // Every finished job is recorded and gets its one request, in the same words for everyone.
 // An open problem is therefore accepted and changes nothing: who may be unhappy is asked like anyone else.
 import { signedByJobTool } from './job-tool.ts'
-import { type Context, Invalid, daysBetween, instant, sha256 } from './model.ts'
-import { type Optout, marks, optedOut, recordOptout, salt } from './people.ts'
+import { type Context, type Input, Invalid,daysBetween, instant, sha256 } from './model.ts'
+import { type Optout, marks, optedOut, salt, sayStop } from './people.ts'
 import { type Job, followUpUntil, prepareRequest, recordJob, sameCustomerAndDay, skipJob } from './requests.ts'
+import { erasedEarlier, jobToolSaid, noteOf } from './stops/note.ts'
 
 const largest = 262_144
 const answer = (body: object, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
-const saidNo = 'The job tool reported that this customer wants no messages.'
+const saidNo = (at: string): Optout => ({ reason: 'opted_out', said_at: at, evidence: jobToolSaid })
 
 interface Event {
   eventId: string
@@ -51,12 +52,13 @@ async function read(ctx: Context, body: string, digest: (kind: string, value: st
 const jobOf = (ctx: Context, ref: string) => ctx.db.prepare(`SELECT j.*, j.rowid AS place, EXISTS (SELECT 1 FROM doorplate_requests r WHERE r.job_id=j.id AND r.outcome IN ('sent','handed_over')) AS asked
   FROM doorplate_jobs j WHERE j.ref=?`).bind(ref).first<Job & { place: number; asked: number }>()
 
-/** An earlier no of this customer: under the contact given now, on another job of theirs, or reported before any job. */
-async function earlierNo(ctx: Context, event: Event): Promise<Optout | null> {
-  const { results } = await ctx.db.prepare(`SELECT o.reason, o.said_at FROM doorplate_job_events e JOIN doorplate_jobs j ON j.id=e.job_id JOIN doorplate_optouts o ON o.mark IN (j.email_mark, j.phone_mark, 'job:'||j.id) WHERE e.customer=?
-    UNION ALL SELECT 'opted_out', occurred_at FROM doorplate_job_events WHERE customer=? AND no_contact=1`).bind(event.customer, event.customer).all<Optout>()
-  const known = await optedOut(ctx, { id: '', ...await marks(ctx, event.contact) }), all = [...results, ...(known ? [known] : [])]
-  return all.find(row => row.reason === 'erased') ?? all[0] ?? null
+/** The no of this customer: under the contact given now, on another job of theirs, reported before any job, or in this event. */
+async function theirNo(ctx: Context, event: Event): Promise<Optout | null> {
+  const { results } = await ctx.db.prepare(`SELECT o.reason, o.said_at, o.evidence FROM doorplate_job_events e JOIN doorplate_jobs j ON j.id=e.job_id JOIN doorplate_optouts o ON o.mark IN (j.email_mark, j.phone_mark, 'job:'||j.id) WHERE e.customer=?
+    UNION ALL SELECT 'opted_out', occurred_at, ? FROM doorplate_job_events WHERE customer=? AND no_contact=1`).bind(event.customer, jobToolSaid, event.customer).all<Optout>()
+  const known = await optedOut(ctx, { id: '', ...await marks(ctx, event.contact) }), all = [...results, ...(known ? [known] : []), ...(event.no_contact ? [saidNo(event.at)] : [])]
+  // Who wants no letters at all is not kept as someone who only wants none about reviews.
+  return all.find(row => row.reason === 'erased') ?? all.find(row => noteOf(row).said_to !== null) ?? all[0] ?? null
 }
 
 const isEarly = async (ctx: Context, at: string) => await ctx.db.prepare('SELECT 1 AS early FROM doorplate_job_tool WHERE connected_at>?').bind(at).first() !== null
@@ -78,9 +80,8 @@ async function ask(ctx: Context, ref: string) {
 }
 
 async function finished(ctx: Context, event: Event) {
-  const ref = event.ref!, before = await jobOf(ctx, ref), earlier = await earlierNo(ctx, event)
-  const stop = earlier ?? (event.no_contact ? { reason: 'opted_out', said_at: event.at } : null), erased = stop?.reason === 'erased'
-  const refuse = (who: object) => recordOptout(ctx, { ...who, said_at: stop!.said_at, evidence: erased ? 'This person was erased earlier.' : saidNo })
+  const ref = event.ref!, before = await jobOf(ctx, ref), stop = await theirNo(ctx, event), erased = stop?.reason === 'erased'
+  const refuse = (who: Input) => sayStop(ctx, who, erased ? { text: erasedEarlier, said_to: null, at: stop.said_at } : noteOf(stop!))
   // Its one request went out, or its customer was erased: a job finished a second time changes nothing.
   if (before && (before.asked || before.erased_at)) {
     if (stop) await refuse({ job_id: before.id })
@@ -108,7 +109,7 @@ async function changed(ctx: Context, event: Event) {
   if (event.no_contact) {
     const { results } = await ctx.db.prepare('SELECT job_id FROM doorplate_job_events WHERE customer=? AND job_id IS NOT NULL').bind(event.customer).all<{ job_id: string }>()
     const ids = new Set([...results.map(row => row.job_id), ...(job ? [job.id] : [])])
-    for (const who of [...[...ids].map(job_id => ({ job_id })), ...(Object.keys(event.contact).length ? [event.contact] : [])]) await recordOptout(ctx, { ...who, said_at: event.at, evidence: saidNo })
+    for (const who of [...[...ids].map(job_id => ({ job_id })), ...(Object.keys(event.contact).length ? [event.contact] : [])]) await sayStop(ctx, who, noteOf(saidNo(event.at)))
   }
   return job?.id ?? null
 }

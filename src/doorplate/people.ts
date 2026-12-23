@@ -1,12 +1,16 @@
 import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { closeHeldCalls, expireHeld } from './held.ts'
 import { type Context, type Input, Invalid, daysAfter, erased, fingerprint, instant, occursIn, probe, sha256, squash, strike, text, wordCount } from './model.ts'
+import { stopAddress } from './stops/company-stops.ts'
+import { type Note, apart, asNote, lastNumber, linkUsed, noteOf, part, ways } from './stops/note.ts'
+import { type Entry, markStatements, optOut } from './stops/record.ts'
 import { write } from './write.ts'
 
-/** Contact details of a job are removed after this many days. The one-way marks stay. */
+/** Contact details of a job, and the address kept with an opt-out, are removed after this many days. The one-way marks stay. */
 export const keepContacts = 365
 
-export const plainEmail = (value: string) => value.trim().toLowerCase()
+const typed = (value: string) => value.trim().toLowerCase()
+export const plainEmail = (value: string) => stopAddress(value) ?? typed(value)
 export function plainPhone(value: string) {
   const digits = value.replace(/\D/g, '')
   if (digits.length < 7) throw new Invalid('phone needs at least 7 digits.')
@@ -23,59 +27,96 @@ export async function salt(ctx: Pick<Context, 'db'>) {
 }
 
 export interface Marks { email_mark: string | null; phone_mark: string | null }
+export const emailMark = (salt: string, address: string) => sha256(`${salt}:email:${address}`)
 export async function marks(ctx: Context, input: { email?: unknown; phone?: unknown }): Promise<Marks> {
-  const key = await salt(ctx)
+  const key = await salt(ctx), email = input.email ? String(input.email) : null
+  if (email && plainEmail(email) !== typed(email)) await respell(ctx, email)
   return {
-    email_mark: input.email ? await sha256(`${key}:email:${plainEmail(String(input.email))}`) : null,
+    email_mark: email && await emailMark(key, plainEmail(email)),
     phone_mark: input.phone ? await sha256(`${key}:phone:${plainPhone(String(input.phone))}`) : null,
   }
 }
 
-export interface Optout { reason: 'opted_out' | 'erased'; said_at: string }
+/** An address such as jan@köln.example has one mark, whichever way it is written. Earlier versions marked it as it was typed. */
+export async function respell(ctx: Context, given?: string) {
+  const { results } = await ctx.db.prepare("SELECT DISTINCT email FROM doorplate_jobs WHERE email GLOB '*[^a-zA-Z0-9.@_+-]*'").all<{ email: string }>()
+  const other = [...results.map(row => row.email), ...(given ? [given] : [])].filter(email => plainEmail(email) !== typed(email))
+  if (!other.length) return
+  const key = await salt(ctx)
+  await ctx.db.batch((await Promise.all(other.map(async email => {
+    const [now, before] = await Promise.all([emailMark(key, plainEmail(email)), emailMark(key, typed(email))])
+    return [ctx.db.prepare('INSERT INTO doorplate_optouts SELECT ?, reason, evidence, said_at, recorded_by, recorded_at FROM doorplate_optouts WHERE mark=? ON CONFLICT (mark) DO NOTHING').bind(now, before),
+      ctx.db.prepare('UPDATE doorplate_jobs SET email_mark=? WHERE email_mark=?').bind(now, before)]
+  }))).flat())
+}
+
+export interface Optout { reason: 'opted_out' | 'erased'; said_at: string; evidence: string }
 export async function optedOut(ctx: Pick<Context, 'db'>, job: Marks & { id: string }) {
-  return ctx.db.prepare('SELECT reason, said_at FROM doorplate_optouts WHERE mark IN (?,?,?) ORDER BY said_at LIMIT 1')
+  return ctx.db.prepare('SELECT reason, said_at, evidence FROM doorplate_optouts WHERE mark IN (?,?,?) ORDER BY said_at LIMIT 1')
     .bind(job.email_mark, job.phone_mark, `job:${job.id}`).first<Optout>()
 }
 
 interface Linked extends Marks { id: string; ref: string; name: string | null; email: string | null; phone: string | null }
-/** Every job, address and number that jobs, or the job tool's own id of the customer, connect with the ones given, however many steps apart. */
-async function linked(ctx: Context, given: Person) {
-  const known = new Set([given.email_mark, given.phone_mark].filter(value => value !== null))
+/** For each person every job, address and number that jobs, or the job tool's own id of the customer, connect with the ones given, however many steps apart. */
+export async function connected(ctx: Context, people: Person[]) {
+  const seeds = JSON.stringify(people.flatMap(one => one.job_id ?? [])), known = new Set(people.flatMap(one => [one.email_mark, one.phone_mark]).filter(value => value !== null))
   let jobs: Linked[] = []
   for (;;) {
+    const ids = JSON.stringify(jobs.map(job => job.id))
     const { results } = await ctx.db.prepare(`SELECT id, ref, name, email, phone, email_mark, phone_mark FROM doorplate_jobs
-      WHERE id=?1 OR email_mark IN (SELECT value FROM json_each(?2)) OR phone_mark IN (SELECT value FROM json_each(?2))
-        OR id IN (SELECT other.job_id FROM doorplate_job_events own JOIN doorplate_job_events other ON other.customer=own.customer WHERE own.job_id=?1 OR own.job_id IN (SELECT value FROM json_each(?3)))
-      ORDER BY recorded_at`).bind(given.job_id, JSON.stringify([...known]), JSON.stringify(jobs.map(job => job.id))).all<Linked>()
+      WHERE id IN (SELECT value FROM json_each(?1)) OR email_mark IN (SELECT value FROM json_each(?2)) OR phone_mark IN (SELECT value FROM json_each(?2))
+        OR id IN (SELECT other.job_id FROM doorplate_job_events own JOIN doorplate_job_events other ON other.customer=own.customer WHERE own.job_id IN (SELECT value FROM json_each(?1)) OR own.job_id IN (SELECT value FROM json_each(?3)))
+      ORDER BY recorded_at`).bind(seeds, JSON.stringify([...known]), ids).all<Linked>()
     const before = known.size
     for (const job of results) for (const value of [job.email_mark, job.phone_mark]) if (value) known.add(value)
     if (results.length === jobs.length && known.size === before) break
     jobs = results
   }
-  // Someone without an address or number is known by the job alone.
-  const all = [...known, ...jobs.filter(job => !job.email_mark && !job.phone_mark).map(job => `job:${job.id}`)]
+  const { results: customers } = jobs.length ? await ctx.db.prepare('SELECT DISTINCT job_id, customer FROM doorplate_job_events WHERE job_id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(jobs.map(job => job.id))).all<{ job_id: string; customer: string }>() : { results: [] }
+  const ties = new Map(jobs.map(job => [job.id, [job.email_mark, job.phone_mark].filter(value => value !== null)]))
+  for (const { job_id, customer } of customers) ties.get(job_id)!.push(`customer:${customer}`)
+  const along = new Map<string, string[]>()
+  for (const [id, own] of ties) for (const tie of own) along.set(tie, [...along.get(tie) ?? [], id])
+  return people.map(one => {
+    const marks = new Set([one.email_mark, one.phone_mark].filter(value => value !== null)), theirs = new Set<string>()
+    const next = [...(one.job_id && ties.has(one.job_id) ? [one.job_id] : []), ...[...marks].flatMap(value => along.get(value) ?? [])]
+    for (let id; (id = next.pop());) {
+      if (theirs.has(id)) continue
+      theirs.add(id)
+      for (const tie of ties.get(id)!) {
+        if (!tie.startsWith('customer:')) marks.add(tie)
+        next.push(...along.get(tie)!)
+      }
+    }
+    const own = jobs.filter(job => theirs.has(job.id))
+    // Someone without an address or number is known by the job alone.
+    return { jobs: own, all: [...marks, ...own.filter(job => !job.email_mark && !job.phone_mark).map(job => `job:${job.id}`)] }
+  })
+}
+async function linked(ctx: Context, given: Person) {
+  const { jobs, all } = (await connected(ctx, [given]))[0]!
   const { results: held } = await ctx.db.prepare('SELECT mark FROM doorplate_optouts WHERE mark IN (SELECT value FROM json_each(?))').bind(JSON.stringify(all)).all<{ mark: string }>()
   return { jobs, all, fresh: all.filter(value => !held.some(row => row.mark === value)) }
 }
-
-const mark = (ctx: Context, value: string, reason: Optout['reason'], evidence: string, at: string) => ctx.db.prepare(
-  `INSERT INTO doorplate_optouts (mark, reason, evidence, said_at, recorded_by, recorded_at) VALUES (?,?,?,?,?,?) ON CONFLICT (mark) DO NOTHING`)
-  .bind(value, reason, evidence, at, ctx.actor, ctx.now)
 
 /**
  * An opt-out follows the person. A job that shares an address or number with one
  * hands it to its other address, and a corrected job keeps the one it had.
  */
-export async function carryOptout(ctx: Context, job: Marks & { id: string }, before?: Marks) {
-  const held = (row: Marks) => ctx.db.prepare('SELECT reason, evidence, said_at FROM doorplate_optouts WHERE mark IN (?,?,?) ORDER BY said_at LIMIT 1')
-    .bind(row.email_mark, row.phone_mark, `job:${job.id}`).first<Optout & { evidence: string }>()
-  const now = await held(job), old = now ? null : before ? await held(before) : null, stop = now ?? old
+export async function carryOptout(ctx: Context, job: Marks & { id: string; email: string | null }, before?: Marks) {
+  const now = await optedOut(ctx, job), old = now ? null : before ? await optedOut(ctx, { ...before, id: job.id }) : null, stop = now ?? old
   if (!stop) return { may_ask: true, statements: [] }
   const all = now ? [job.email_mark, job.phone_mark].filter(value => value !== null) : [`job:${job.id}`]
-  return { may_ask: false, statements: all.map(value => mark(ctx, value, stop.reason, stop.evidence, stop.said_at)) }
+  const { text, said_to, at } = noteOf(stop), email = job.email && stopAddress(job.email)
+  // A stop whose address nobody knew any more has one again, so it is handed on as a new one.
+  const known = email ? [ctx.db.prepare(`UPDATE doorplate_optouts AS o SET evidence=json_set(${asNote},'$.email',?1,'$.n',${lastNumber}+1) WHERE o.mark=?2 AND o.reason='opted_out' AND o.evidence NOT IN (${apart})
+    AND ${part('email')} IS NULL AND NOT EXISTS (SELECT 1 FROM doorplate_jobs j WHERE j.email_mark=?2 AND j.email IS NOT NULL AND j.id<>?3)`).bind(email, job.email_mark, job.id)] : []
+  return { may_ask: false, statements: [...known, ...markStatements(ctx, all.map((mark): Entry => ({ mark, reason: stop.reason, said_at: stop.said_at, text,
+    ...(said_to === null ? {} : { note: { text, said_to, at, ...(email ? mark === job.email_mark ? { email } : { with_email: true } : {}) } }) })))] }
 }
 
-interface Person extends Marks { job_id: string | null }
+export interface Person extends Marks { job_id: string | null }
 async function person(ctx: Context, input: Input): Promise<Person> {
   if (input.request_id === undefined && input.job_id === undefined) {
     if (!input.email && !input.phone) throw new Invalid('Say who: email, phone, or the id of a request or job.')
@@ -94,28 +135,25 @@ export async function reach(ctx: Context, input: Input) {
   return refs.length ? `${refs.length === 1 ? 'Job' : `${refs.length} jobs`} of this person: ${refs.slice(0, 10).join(', ')}${refs.length > 10 ? ' and more' : ''}.` : 'No job of this person is on record.'
 }
 
-export async function recordOptout(ctx: Context, input: Input) {
-  const at = instant(ctx, input, 'said_at'), evidence = text(input, 'evidence')!
-  const who = await person(ctx, input), { jobs, fresh } = await linked(ctx, who)
-  // What went out after the person said stop is marked, also when nobody wrote the opt-out down until now.
-  const late = `outcome IN ('sent','handed_over') AND after_optout=0 AND outcome_at>? AND job_id IN (SELECT value FROM json_each(?))`, ids = JSON.stringify(jobs.map(job => job.id))
-  const sent = (await ctx.db.prepare(`SELECT id FROM doorplate_requests WHERE ${late}`).bind(at, ids).all<{ id: string }>()).results.map(row => row.id)
-  if (fresh.length) {
-    const rows = fresh.map(value => mark(ctx, value, 'opted_out', evidence, at))
-    await write(ctx, rows[0]!, [...rows.slice(1), ctx.db.prepare(`UPDATE doorplate_requests SET after_optout=1 WHERE ${late}`).bind(at, ids)])
-  }
+/** `note` says whether the person wants no letters from the company at all, or only none of these. */
+export async function sayStop(ctx: Context, input: Input, note: Pick<Note, 'text' | 'said_to' | 'at'>) {
+  const who = await person(ctx, input)
+  const { changed: [changed], sent } = await optOut(ctx, [{ who, email: text(input, 'email'), text: note.text, said_to: note.said_to, at: note.at }])
   const alone = !who.email_mark && !who.phone_mark
-  return { opted_out: true, already: !fresh.length,
-    ...(sent.length && fresh.length ? { sent_after_optout: sent, warning: 'These requests went out after the person said stop. Tell the owner and find out why.' } : {}),
+  return { opted_out: true, already: !changed,
+    ...(sent.length ? { sent_after_optout: sent, warning: 'These requests went out after the person said stop. Tell the owner and find out why.' } : {}),
     ...(alone ? { only_this_job: 'This job has no email or phone, so the person cannot be recognised on another job. Record the email or phone they use as an opt-out too, if you learn it.' } : {}),
-    final: `This person is never asked again${alone ? ' for this job' : ', for any job'}. Nothing in Doorplate can undo it. Tell whoever sends the company's mail too: Doorplate cannot stop messages it does not know about.` }
+    final: `This person is never asked again${alone ? ' for this job' : ', for any job'}. Nothing in Doorplate can undo it. ${ctx.relay && !alone ? 'If their email is on record, the company\'s mail relay is told and its other tools stop too.' : 'Take it to the company\'s other tools with their stops.take too, and tell whoever else sends its mail.'}` }
 }
+export const recordOptout = (ctx: Context, input: Input) =>
+  sayStop(ctx, input, { text: text(input, 'evidence')!, said_to: ways.company, at: instant(ctx, input, 'said_at') })
 
-/** The person's own click on the link in a message. */
+/** The person's own click on the link in a message. They choose between messages like it and every letter of the company. */
 export async function stopByToken(ctx: Context, token: string) {
   const found = await ctx.db.prepare('SELECT id, job_id FROM doorplate_requests WHERE stop_token=?').bind(token).first<{ id: string; job_id: string }>()
   if (!found) return null
-  return { found, stop: () => recordOptout(ctx, { request_id: found.id, said_at: ctx.now, evidence: 'The customer used the link in the message' }) }
+  return { found, stop: (everything: boolean) => sayStop(ctx, { request_id: found.id }, { at: ctx.now,
+    text: everything ? `${linkUsed} and wants no letters at all` : linkUsed, said_to: everything ? ways.link : null }) }
 }
 
 interface Written { id: string; listing_id: string; job_id: string | null; reviewer: string | null; text: string | null; live_text: string | null; erased_at: string | null }
@@ -167,9 +205,15 @@ export async function erasePerson(ctx: Context, input: Input) {
     statements.push(ctx.db.prepare('UPDATE doorplate_readings SET copy=? WHERE id=?').bind(left, row.id))
   }
   const { results: requests } = await ctx.db.prepare('SELECT id FROM doorplate_requests WHERE job_id IN (SELECT value FROM json_each(?))').bind(ids).all<{ id: string }>()
-  const held = await closeHeldCalls(ctx, { marks: all, words: [...everywhere, ...answers.filter(long)].filter(value => value !== null),
+  const { results: noted } = await ctx.db.prepare(`SELECT email FROM (SELECT o.mark, ${part('email')} AS email FROM doorplate_optouts o) WHERE email IS NOT NULL AND mark IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(all)).all<{ email: string }>()
+  const kept = noted.map(row => row.email)
+  const held = await closeHeldCalls(ctx, { marks: all, words: [...everywhere, ...kept, ...answers.filter(long)].filter(value => value !== null),
     ids: [...jobs.flatMap(job => [job.id, job.ref]), ...requests.map(row => row.id), ...reviews.map(row => row.id)] })
-  statements.push(...held.statements, ...fresh.map(value => mark(ctx, value, 'erased', 'Erased on request', ctx.now)),
+  // An answer of stops.take names addresses, and the door keeps it for a while in case somebody asks for it again.
+  const addresses = new Set([...kept, ...[...jobs.map(job => job.email), text(input, 'email')].flatMap(value => value ? [value, plainEmail(value)] : [])])
+  const answersKept = [...addresses].flatMap(address => [['agent_door_calls', 'outcome'], ['agent_door_approvals', 'result']].map(([table, column]) =>
+    ctx.db.prepare(`UPDATE ${table} SET ${column}=replace(${column},?1,?2) WHERE instr(${column},?1)>0`).bind(JSON.stringify(address), JSON.stringify(erased))))
+  statements.push(...held.statements, ...answersKept, ...markStatements(ctx, fresh.map(mark => ({ mark, reason: 'erased', said_at: ctx.now, text: 'Erased on request' }))),
     ctx.db.prepare('UPDATE doorplate_optouts SET evidence=? WHERE mark IN (SELECT value FROM json_each(?))').bind(erased, JSON.stringify(all)))
   for (const row of reviews) {
     statements.push(
@@ -188,9 +232,9 @@ export async function erasePerson(ctx: Context, input: Input) {
         .bind(strike(job.ref, words) === job.ref ? job.ref : `erased-${job.id.slice(4)}`, ctx.now, job.id))
   }
   // An approved write changes exactly one row first: the last job or review, or the marks when neither is on record.
-  const nothing = !jobs.length && !reviews.length
-  if (nothing && fresh.length) statements.push(ctx.db.prepare('UPDATE doorplate_salt SET salt=salt WHERE id=1'))
-  if (!nothing || fresh.length) try { await write(ctx, statements.pop()!, statements) } catch (error) {
+  const nothing = !jobs.length && !reviews.length, marked = fresh.length || kept.length
+  if (nothing && marked) statements.push(ctx.db.prepare('UPDATE doorplate_salt SET salt=salt WHERE id=1'))
+  if (!nothing || marked) try { await write(ctx, statements.pop()!, statements) } catch (error) {
     if (!(error instanceof Error) || !error.message.includes('agent_erasure_scope_changed')) throw error
     throw new Invalid('Another call about this person moved at the same moment, so nothing was erased.', 'conflict', 'Call doorplate.person.erase again.')
   }
@@ -206,7 +250,9 @@ export async function expireContacts(ctx: Context) {
   const before = daysAfter(ctx.now, -keepContacts).slice(0, 10)
   await expireHeld(ctx, before).run()
   const old = 'finished_on < ? AND erased_at IS NULL AND (name IS NOT NULL OR email IS NOT NULL OR phone IS NOT NULL)'
-  if (!await ctx.db.prepare(`SELECT 1 FROM doorplate_jobs WHERE ${old} LIMIT 1`).bind(before).first()) return
+  const kept = `recorded_at<? AND ${part('email')} IS NOT NULL`
+  if (!await ctx.db.prepare(`SELECT 1 WHERE EXISTS (SELECT 1 FROM doorplate_jobs WHERE ${old}) OR EXISTS (SELECT 1 FROM doorplate_optouts o WHERE ${kept})`).bind(before, before).first()) return
   await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db),
-    ctx.db.prepare(`UPDATE doorplate_jobs SET name=NULL, email=NULL, phone=NULL, erased_at=? WHERE ${old}`).bind(ctx.now, before)])
+    ctx.db.prepare(`UPDATE doorplate_jobs SET name=NULL, email=NULL, phone=NULL, erased_at=? WHERE ${old}`).bind(ctx.now, before),
+    ctx.db.prepare(`UPDATE doorplate_optouts AS o SET evidence=json_remove(evidence,'$.email') WHERE ${kept}`).bind(before)])
 }

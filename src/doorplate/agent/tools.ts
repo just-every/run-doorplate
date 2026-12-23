@@ -4,6 +4,7 @@ import { workspaceRole } from '../access.ts'
 import { commands, type CommandName } from '../commands.ts'
 import { type Command, type Context, type Input, Invalid } from '../model.ts'
 import { reach } from '../people.ts'
+import type { RelayStops } from '../stops/company-stops.ts'
 import { codes, nextStep } from './answers.ts'
 import { catalogue, type Role } from './catalogue.ts'
 import { schemas } from './schemas.ts'
@@ -31,13 +32,14 @@ function summary(name: CommandName, input: Input) {
     ...say('personal_line', 'Line about the work'), ...say('asking', 'Asking for reviews'), ...say('quote', 'Quote'), ...say('source_url', 'Source'), ...say('review_url', 'Review link'),
     ...(name === 'reply.draft' ? say('text', 'Text') : []),
     ...(name === 'person.erase' ? ['Removes this person\'s name, contact, reviews and their part of saved copies. Cannot be undone.'] : []),
-    ...(name === 'optout.record' ? ['This person is never asked again. Cannot be undone.'] : [])] }
+    ...(name === 'stops.take' ? [`People who said stop: ${(input.stops as unknown[]).length}. They get no review requests from here on. Cannot be undone.`] : []),
+    ...(name === 'optout.record' ?['This person is never asked again. Cannot be undone.'] : [])] }
 }
 
-export function agentRegistry(readPerson: (id: string) => Promise<Person | null>): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
+export function agentRegistry(readPerson: (id: string) => Promise<Person | null>, relay?: RelayStops): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const roles = new Map<string, Role>()
   const tools = (Object.keys(catalogue) as CommandName[]).map((key): ToolDefinition => {
-    const { title, area, reads, role = 'editor', classes, clauses, description } = catalogue[key]
+    const { title, area, reads, role = 'editor', classes, clauses, description, output = { type: 'object' }, scope = `${seed}:${area}:${reads ? 'read' : role === 'owner' ? 'manage' : 'write'}` } = catalogue[key]
     const name = `${seed}.${key}`, inputSchema = schemas[key], command = commands[key] as Command
     roles.set(name, role)
     // The door resolved this person already. Ask again, because a role can end while a call waits for approval.
@@ -52,8 +54,8 @@ export function agentRegistry(readPerson: (id: string) => Promise<Person | null>
       }
     }
     return {
-      name, title, description, inputSchema, outputSchema: { type: 'object' }, readOnly: reads === true, untrusted: true, clauses: ['DOORPLATE-AGENT-001', ...clauses.filter(clause => clause !== 'DOORPLATE-AGENT-001')],
-      scope: `${seed}:${area}:${reads ? 'read' : role === 'owner' ? 'manage' : 'write'}`, classes: classes.map(item => item.class),
+      name, title, description, inputSchema, outputSchema: output, readOnly: reads === true, untrusted: true, clauses: ['DOORPLATE-AGENT-001', ...clauses.filter(clause => clause !== 'DOORPLATE-AGENT-001')],
+      scope, classes: classes.map(item => item.class),
       async classify(input, ctx) { await guard(input, ctx); return structuredClone(classes) },
       ...(reads ? {} : { async summary(input: Input, ctx: ToolContext) {
         await guard(input, ctx)
@@ -63,7 +65,7 @@ export function agentRegistry(readPerson: (id: string) => Promise<Person | null>
       } }),
       async run(input, ctx) {
         await guard(input, ctx)
-        const context: Context = { ...(reads ? {} : { agentWrite: agentWriter(ctx) }), db: ctx.db, origin: ctx.origin, actor: ctx.actor.label, now: new Date(ctx.now()).toISOString() }
+        const context: Context = { ...(reads ? {} : { agentWrite: agentWriter(ctx) }), ...(relay ? { relay } : {}), db: ctx.db, origin: ctx.origin, actor: ctx.actor.label, now: new Date(ctx.now()).toISOString() }
         try { return { result: await command(context, input) } } catch (error) { refuse(error) }
       },
     }

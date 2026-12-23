@@ -2,6 +2,7 @@
 import { type Context, dayOrInstant } from './model.ts'
 import type { Listing } from './listings.ts'
 import type { ReviewLine } from './reviews.ts'
+import { part, saidHere } from './stops/note.ts'
 import { dayOf } from './zone.ts'
 
 interface Totals { listing_id: string; read_at: string; rating: number | null; review_count: number | null }
@@ -16,8 +17,8 @@ export async function period(ctx: Context, given: unknown, zone: string | null, 
     ctx.db.prepare('SELECT listing_id, read_at, rating, review_count FROM doorplate_readings WHERE rating IS NOT NULL OR review_count IS NOT NULL ORDER BY read_at, recorded_at').all<Totals>(),
     ctx.db.prepare("SELECT step, outcome_at FROM doorplate_requests WHERE outcome IN ('sent','handed_over')").all<{ step: number; outcome_at: string }>(),
     ctx.db.prepare("SELECT finished_on FROM doorplate_jobs WHERE kind='finished_job' AND skip_reason IS NOT 'job_cancelled'").all<{ finished_on: string }>(),
-    // One no can leave a mark for the address, the number and the job.
-    ctx.db.prepare("SELECT DISTINCT said_at FROM doorplate_optouts WHERE reason='opted_out'").all<{ said_at: string }>(),
+    // One no can leave a mark for the address, the number and the job. A stop said to another tool of the company is not counted here.
+    ctx.db.prepare(`SELECT DISTINCT said_at, ${part('said_to')} AS said_to FROM doorplate_optouts o WHERE reason='opted_out'`).all<{ said_at: string; said_to: string | null }>(),
   ])
   const seen = reviews.filter(review => review.state !== 'erased' && inside(review.first_seen_at))
   // What stood on the page when somebody first looked did not come in this time, unless its own date says so.
@@ -36,7 +37,7 @@ export async function period(ctx: Context, given: unknown, zone: string | null, 
     jobs_finished: jobs.results.filter(row => inside(row.finished_on)).length,
     requests_sent: requests.results.filter(row => row.step === 1 && inside(row.outcome_at)).length,
     follow_ups_sent: requests.results.filter(row => row.step === 2 && inside(row.outcome_at)).length,
-    times_someone_said_no: stops.results.filter(row => inside(row.said_at)).length,
+    times_someone_said_no: new Set(stops.results.filter(row => inside(row.said_at) && (row.said_to === null || saidHere.includes(row.said_to))).map(row => row.said_at)).size,
     about: 'From the record alone, so read the pages and record what they show first. A review follows from a request only as far as job_ref shows. Match it with doorplate.review.match when name and time fit, and otherwise do not say that a request brought it.',
   }
 }

@@ -314,6 +314,38 @@
       ]
     },
     {
+      "id": "stops.read",
+      "tool": "doorplate.stops.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "stops.take",
+      "tool": "doorplate.stops.take",
+      "args": {
+        "stops": [
+          {
+            "email": "elsewhere@example.invalid",
+            "at": "2026-03-06",
+            "said_to": "Newsletter, the link in a letter"
+          }
+        ],
+        "since": {
+          "$from": "stops.read",
+          "pointer": "/mark"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
       "id": "review.record",
       "tool": "doorplate.review.record",
       "args": {
@@ -2223,6 +2255,236 @@
       },
       "outputSchema": {
         "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.stops.read",
+      "scope": "stops:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The mark from this tool’s last answer. Leave it out the first time."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "maxLength": 320
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "When the person said it: a day such as 2026-03-31, or a time with its zone. For an old list without days, the day of the list."
+                },
+                "said_to": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "Where they said it, in words. Pass it on as you read it."
+                }
+              },
+              "required": [
+                "email",
+                "at",
+                "said_to"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mark": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "address_unknown": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "stops",
+          "mark",
+          "more",
+          "address_unknown"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "doorplate.stops.take",
+      "scope": "stops:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stops": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "maxLength": 320
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "When the person said it: a day such as 2026-03-31, or a time with its zone. For an old list without days, the day of the list."
+                },
+                "said_to": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "Where they said it, in words. Pass it on as you read it."
+                }
+              },
+              "required": [
+                "email",
+                "at",
+                "said_to"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "since": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The mark from this tool’s last answer. Leave it out the first time."
+          }
+        },
+        "required": [
+          "stops"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "taken": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "already": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "newer_yes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "yes_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email",
+                "yes_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unreadable": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "why": {
+                  "enum": [
+                    "address",
+                    "day",
+                    "said_to"
+                  ]
+                }
+              },
+              "required": [
+                "row",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "maxLength": 320
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "When the person said it: a day such as 2026-03-31, or a time with its zone. For an old list without days, the day of the list."
+                },
+                "said_to": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "Where they said it, in words. Pass it on as you read it."
+                }
+              },
+              "required": [
+                "email",
+                "at",
+                "said_to"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mark": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "address_unknown": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "taken",
+          "already",
+          "newer_yes",
+          "unreadable"
+        ],
+        "additionalProperties": false
       }
     },
     {

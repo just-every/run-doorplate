@@ -1,6 +1,7 @@
 import type { JsonSchema, JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import type { CommandName } from '../commands.ts'
 import { fields, weekdays } from '../facts.ts'
+import { STOP_CALLS } from '../stops/company-stops.ts'
 
 const visible = '^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$'
 const text = (maxLength: number, description?: string) => ({ type: 'string', maxLength, pattern: visible, ...(description ? { description } : {}) })
@@ -70,6 +71,8 @@ export const schemas: Record<CommandName, JsonSchemaObject> = {
     outcome: { enum: ['sent', 'handed_over', 'not_sent'], description: 'sent: it left by mail or text message. handed_over: the customer was given it in person. Taken by the owner to send later is neither: record it when it has gone out.' }, at: moment('When it happened.'), by: line(120, 'The mail system or person that did it.'),
     evidence: evidence('What proves it, such as the message id from the mail system, or the owner\'s words.') }),
   'optout.record': closed(['said_at', 'evidence'], { email: { type: 'string', format: 'email', maxLength: 320 }, phone: line(60), request_id: id('request'), job_id: id('job'), said_at: moment('When the person said it.'), evidence: evidence('How the person said it.') }),
+  'stops.read': STOP_CALLS.read.input as unknown as JsonSchemaObject,
+  'stops.take': STOP_CALLS.take.input as unknown as JsonSchemaObject,
   'person.erase': closed([], { email: { type: 'string', format: 'email', maxLength: 320 }, phone: line(60), request_id: id('request'), job_id: id('job'),
     review_id: id('review', 'A review the person wrote. Use it for a reviewer who is on no job, or together with the job or contact.') }),
   'review.record': closed(['listing_id', 'read_at', 'read_by', 'copy', 'reviews'], { listing_id: id('listing'), url: url('The page read, if it is not the address on record.'), read_at: moment('When the page was read.'), read_by: readBy, copy, rating, review_count: reviewCount,

@@ -4,6 +4,8 @@ import { type Listing, linkAdvice, listings, requireListing } from './listings.t
 import { type Marks, carryOptout, marks, optedOut } from './people.ts'
 import { checkPersonalLine, siteNote } from './rules.ts'
 import { nameForCustomers, siteOf } from './sites.ts'
+import { askRelay } from './stops/index.ts'
+import { noteOf, whereSaid } from './stops/note.ts'
 import { write } from './write.ts'
 import { companyZone, dayOf, dayText, noZone, spokenDay } from './zone.ts'
 
@@ -84,7 +86,7 @@ export async function recordJob(ctx: Context, input: Input) {
     throw new Invalid(`${twin} is already on record for the same customer on the same day.`, 'already_done',
       'If this is the same job, use that ref. If it really is another job for this customer, repeat the call with another_job:true and a new idempotency_key.')
   }
-  const jobId = old?.id ?? id('job'), carried = await carryOptout(ctx, { id: jobId, ...known }, old ?? undefined)
+  const jobId = old?.id ?? id('job'), carried = await carryOptout(ctx, { id: jobId, email: job.email, ...known }, old ?? undefined)
   const values = [job.kind, finished, job.what, job.name, job.email, job.phone, known.email_mark, known.phone_mark]
   const made = await write(ctx, old
     ? ctx.db.prepare('UPDATE doorplate_jobs SET kind=?, finished_on=?, what=?, name=?, email=?, phone=?, email_mark=?, phone_mark=? WHERE id=? AND erased_at IS NULL').bind(...values, jobId)
@@ -198,7 +200,7 @@ const brief = (request: Request, job: Job) => ({ request_id: request.id, job_id:
 
 async function refusal(ctx: Context, job: Job): Promise<Invalid | null> {
   const stopped = await optedOut(ctx, job)
-  if (stopped) return new Invalid(stopped.reason === 'erased' ? 'This person was erased and must never be asked.' : `This person opted out on ${dayText(await companyZone(ctx.db), stopped.said_at)}. That is final.`, 'opted_out')
+  if (stopped) return new Invalid(stopped.reason === 'erased' ? 'This person was erased and must never be asked.' : `This person opted out on ${dayText(await companyZone(ctx.db), noteOf(stopped).at)}${whereSaid(stopped) ? ` (${whereSaid(stopped)})` : ''}. That is final.`, 'opted_out')
   if (job.erased_at) return new Invalid('The contact details of this job are gone, because they were erased or reached the end of their time.', 'missing')
   const review = await ctx.db.prepare('SELECT id FROM doorplate_reviews WHERE job_id=? LIMIT 1').bind(job.id).first<string>('id')
   if (review) return new Invalid(`This customer already wrote a review for this job (${review}).`, 'already_done')
@@ -231,11 +233,20 @@ export async function readRequest(ctx: Context, input: Input) {
   const job = await requireJob(ctx, { job_id: request.job_id }), listing = await requireListing(ctx, request.listing_id, false)
   const first = request.step === 2 ? (await requestsOf(ctx, job.id))[0] : undefined
   const company = companyName(await currentFacts(ctx)), zone = await companyZone(ctx.db), sentFirst = provenAt(first)
-  const stopped = await refusal(ctx, job)
+  let stopped = await refusal(ctx, job)
   let reason = stopped?.message ?? (provenAt(request) ? `It was already ${request.outcome === 'sent' ? 'sent' : 'handed over'} at ${request.outcome_at}. Do not send it again.` : null)
   if (!reason && job.skip_reason) reason = `${job.ref} is on record as a job not to ask about (${job.skip_reason}). If that was wrong, prepare the request again with doorplate.request.prepare.`
   if (!reason && !company) reason = 'The company name is not on record, so the text has no sender. Save the name with doorplate.fact.save.'
   if (!reason) try { refuseSite(await siteNote(ctx, listing.site, listing.site_name), zone) } catch (error) { reason = (error as Error).message }
+  if (!reason && job.email) {
+    // Somebody may have told another tool of the company in the meantime. A relay that cannot say so may not be passed over.
+    const problem = await askRelay(ctx, job.email)
+    if (problem && problem !== 'absent') stopped = new Invalid(problem === 'key'
+      ? 'The company\'s mail relay does not accept the key of this installation, so nobody can tell whether this person said stop to another tool. Ask the owner to reconnect the mail, then read the request again.'
+      : 'The company\'s mail relay does not answer just now, so nobody can tell whether this person said stop to another tool. Read the request again in a few minutes.', 'conflict')
+    else stopped = await refusal(ctx, job)
+    reason = stopped?.message ?? null
+  }
   const stop = `${ctx.origin}/stop/${request.stop_token}`
   // Until it went out, the request carries the address now on record.
   const url = linkOf(request, listing), review_url_advice = linkAdvice(listing, url)

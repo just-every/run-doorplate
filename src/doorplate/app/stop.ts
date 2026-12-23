@@ -12,8 +12,10 @@ export async function stopPage(ctx: Context, request: Request, brand: string) {
   const token = new URL(request.url).pathname.slice('/stop/'.length)
   const known = /^[0-9a-f]{32}$/.test(token) ? await stopByToken(ctx, token) : null
   if (!known) return respond(brand, 'This link does not work', '<p>It may have been cut off. Answer the message you received instead and say that you want no more.</p>', 404)
-  if (request.method === 'GET' || request.method === 'HEAD') return respond(brand, 'No more messages about reviews?', `<p>We will never ask you for a review again. This cannot be undone.</p><form class="form" method="post"><button>Stop the messages</button></form>`)
+  if (request.method === 'GET' || request.method === 'HEAD') return respond(brand, 'No more messages about reviews?', `<p>We will never ask you for a review again. This cannot be undone.</p><form class="form" method="post"><button>Stop the messages</button></form>
+<p class="soft">Or do you want no letters from us at all, about anything? What you order or ask us for still gets its answer.</p><form class="form" method="post" action="?all=1"><button class="plain">Stop all letters</button></form>`)
   if (request.method !== 'POST') throw new Invalid('This page cannot be used that way.')
-  await known.stop()
-  return respond(brand, 'Done', '<p>We will not ask you for a review again.</p>')
+  const everything = new URL(request.url).searchParams.get('all') === '1'
+  await known.stop(everything)
+  return respond(brand, 'Done', everything ? '<p>We will not ask you for a review again, and we will send you no other letters.</p>' : '<p>We will not ask you for a review again.</p>')
 }

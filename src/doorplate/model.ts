@@ -1,6 +1,10 @@
+import type { RelayStops } from './stops/company-stops.ts'
+
 // One installation looks after one company.
 export interface Context {
   db: D1Database
+  /** The company's mail relay, where this installation has one. */
+  relay?: RelayStops
   agentWrite?: (effect: D1PreparedStatement, dependents?: D1PreparedStatement[]) => Promise<D1Result[]>
   origin: string
   actor: string

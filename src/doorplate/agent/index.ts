@@ -2,6 +2,7 @@ import branding from '../../branding.json' with { type: 'json' }
 import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server.ts'
 import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
 import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
+import { relayStops, STOP_ROUND } from '../stops/company-stops.ts'
 import { answers } from './answers.ts'
 import { capabilities, specialist } from './surface.ts'
 import { agentRegistry, seed } from './tools.ts'
@@ -43,9 +44,9 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   if (!paths.has(url.pathname) && !url.pathname.startsWith('/agents/api/') && !/^\/agents\/approvals\/[^/]+$/.test(url.pathname)) return null
   const bindings = runtimeBindings(env)
   if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
-  const people = operatorAuthPeople({ db: bindings.DB, allowList: authConfig(bindings).allowList, session: request => operatorAuth(bindings).getSession(request) })
+  const relay = relayStops(bindings), people = operatorAuthPeople({ db: bindings.DB, allowList: authConfig(bindings).allowList, session: request => operatorAuth(bindings).getSession(request) })
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
-    people, ...agentRegistry(people.person), capabilities, prompts, answers, instructions,
+    people, ...agentRegistry(people.person, relay), capabilities, prompts, answers, instructions: `${instructions} ${STOP_ROUND(seed, relay !== undefined)}`,
   }).handle(request)
 }
