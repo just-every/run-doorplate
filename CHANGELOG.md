@@ -1,5 +1,25 @@
 # Doorplate changelog
 
+## 0.1.3 — 2026-12-23
+
+Finished jobs now reach Doorplate by themselves from the tool that holds them, and your agent can tell you every week what came.
+
+What changes for you:
+
+- Connect your job tool, such as Glove, under **Requests**. Each finished job is recorded once and its one request is prepared, in the same words for everyone. A customer with an open problem is asked like everyone else. Doorplate still sends nothing itself.
+- Nobody is asked who said no, in the job tool or here, was erased, or whose job was undone. The no also reaches their later jobs and jobs under another address. A job you marked as not to be asked stays that way.
+- Jobs that finished before you connected the tool are recorded without a request, because the tool may have asked those customers itself. Doorplate asks you, and you or your agent prepare the request or leave the job out. Jobs more than 45 days old are left out.
+- For a weekly message, `doorplate.workspace.read` takes `since`. It returns the reviews that came, the rating and number on each page before and now, jobs, requests sent and how often someone said no. Reviews that were there when a page was first recorded are not news, and a page nobody read is unknown.
+- What `rer setup --answers` is told about the company now becomes its first business facts, for you to confirm. Before, set-up said "Company applied" and Doorplate held no company until someone saved a fact by hand. The address is not taken over, because it may be private: Doorplate asks.
+- The overview starts with new reviews, those with one or two stars first, then answers that wait for a person or for posting.
+- The text to customers says "Google" instead of "Google Business Profile". A category in the plural, such as "Chimney Sweeps", no longer counts as a difference.
+
+Updating: one database migration, `0026_finished_jobs.sql`. It adds two empty tables and changes no record. An installation that was set up before keeps its facts. To give it the answers from set-up, run `rer setup --answers` again and deploy. A fact already on record stays as it is.
+
+Undoing to 0.1.2: take a new archive before you go back. 0.1.2 refuses to export or restore data that has the new migration. There the job tool gets 404, and it works again once you have updated again. Jobs, requests and opt-outs stay and work, but 0.1.2 does not know which jobs were undone or left out after their request was prepared, and shows those requests as ready to send. So before going back, note the jobs marked "not asked, with a reason" under **Requests**, and do not send theirs. 0.1.2 also does not say that a job finished before the tool was connected.
+
+Known money faults: none is known. Doorplate moves no money, and its changelog and docs name none.
+
 ## 0.1.2 — 2026-12-22
 
 Customers, the owner and agents now read the date in the company's own time zone.

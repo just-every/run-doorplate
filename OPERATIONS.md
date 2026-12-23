@@ -101,4 +101,6 @@ Keep the previous Worker build and its assets. Pause agents, take an archive, th
 
 After going back to 0.1.0, the owner does not answer requests made on 0.1.1 or later until the update is done again. On 0.1.0, a yes after the agent's key has ended closes the request for good and nothing runs. Requests left unanswered are good again after updating.
 
+Before going back from 0.1.3 to 0.1.2, take the archive on 0.1.3. 0.1.2 refuses to export or restore data that has migration 0026 (`migration_ledger:unknown`), so there is no new archive until you update again. The two tables of finished jobs stay in the database unused, and the job tool gets 404. 0.1.2 does not look at the reason a job is not asked once its request is prepared, so it shows such a request as ready to send. Note the jobs marked "not asked, with a reason" before you go back and do not send theirs. After updating again, the job tool works with the same secret. What it could not deliver in between is recorded when it sends it again. What it does not send again, record by hand.
+
 After going back from 0.1.2 to 0.1.1, the saved time zone stays but is not used: a follow-up and `today` name the UTC day again, so read a follow-up before it is sent. 0.1.1 does not know `time_zone`, so answer or reject waiting requests that save one before you go back.
