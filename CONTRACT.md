@@ -25,6 +25,7 @@ The primary journey: The company's agent records the confirmed facts, reads each
 - `RULE-001`: *Tier:* Core
 - `ASK-001`: *Tier:* Core
 - `ASK-002`: *Tier:* Core
+- `ASK-003`: *Tier:* Core
 - `REVIEW-001`: *Tier:* Core
 - `REPLY-001`: *Tier:* Core
 - `NUM-001`: *Tier:* Core
@@ -91,6 +92,16 @@ The primary journey: The company's agent records the confirmed facts, reads each
 2. Erase the person and record a new job with the same address. Asking is still refused.
 3. Erase a person who wrote a review. Reading the page again brings neither the name nor the words back. Reviews on no job that may be theirs are named, not erased.
 4. A customer without email or phone says stop. Their job is not asked.
+
+#### ASK-003 — Finished jobs arrive by themselves
+
+**Requirement.** The owner connects the tool that holds the company's jobs with an address and a signing secret shown once. Each finished job it reports is recorded once and its request is prepared under the same rules as any other. A customer who wants no messages there is opted out here. A finished job that is undone before its request went out may no longer be asked about. An open problem is no reason to leave a customer out.
+
+**Acceptance.**
+
+1. Report a finished job twice. One job and one prepared request exist. The same event with other content is refused.
+2. Report a job with a wrong or outdated signature, or after the owner made a new secret. It is refused and nothing is recorded.
+3. Report a customer who wants no messages, then a job that is undone. Neither request may be sent.
 
 ### Core · Reviews and answers
 
@@ -199,9 +210,9 @@ Judged from the code and tests at commit `a34b6d8ed4ab7a3342bba2c47ea651b5038309
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Published | 10 | 0 | 0 | 10 |
+| Published | 11 | 0 | 0 | 11 |
 | Target and push further | 0 | 0 | 3 | 3 |
-| All | 10 | 0 | 3 | 13 |
+| All | 11 | 0 | 3 | 14 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -211,6 +222,7 @@ Judged from the code and tests at commit `a34b6d8ed4ab7a3342bba2c47ea651b5038309
 | `RULE-001` | Know the rules before asking | published | done | `tests/doorplate.test.mjs`, `tests/play-month.mjs` | |
 | `ASK-001` | Ask once, and at most once more | published | done | `tests/doorplate.test.mjs`, `tests/play-month.mjs` | |
 | `ASK-002` | An opt-out is final | published | done | `tests/doorplate.test.mjs`, `tests/open.mjs` | |
+| `ASK-003` | Finished jobs arrive by themselves | published | done | `tests/doorplate.test.mjs` | |
 | `REVIEW-001` | Collect every review once | published | done | `tests/doorplate.test.mjs`, `tests/play-month.mjs` | |
 | `REPLY-001` | Answer with a person's approval | published | done | `tests/doorplate.test.mjs`, `tests/open.mjs` | |
 | `NUM-001` | Show how the numbers move | published | done | `tests/doorplate.test.mjs`, `tests/play-month.mjs` | |

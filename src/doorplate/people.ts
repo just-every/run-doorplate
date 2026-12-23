@@ -14,7 +14,7 @@ export function plainPhone(value: string) {
   return digits.slice(-9)
 }
 
-async function salt(ctx: Context) {
+export async function salt(ctx: Pick<Context, 'db'>) {
   const read = () => ctx.db.prepare('SELECT salt FROM doorplate_salt WHERE id=1').first<string>('salt')
   const held = await read()
   if (held) return held

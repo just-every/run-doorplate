@@ -65,6 +65,6 @@ export const catalogue: Record<CommandName, Entry> = {
     description: 'Record how many enquiries came from a site in a month, with where the number comes from. Record 0 only if someone counted and found none. A later number replaces the earlier one.' },
   'number.read': { title: 'See how the numbers move', area: 'numbers', reads: true, classes: [standard], clauses: ['NUM-001'],
     description: 'Rating, number of reviews, answer time and enquiries by site and month, with the change from the month before. null means unknown, never zero, and the reason is given.' },
-  'connection.read': { title: 'See connections', area: 'workspace', reads: true, classes: [standard], clauses: ['CONNECT-001'],
-    description: 'Which providers are connected (none in this version) and what the owner would have to do to connect Google Business Profile.' },
+  'connection.read': { title: 'See connections', area: 'workspace', reads: true, classes: [standard], clauses: ['ASK-003', 'CONNECT-001'],
+    description: 'Whether finished jobs arrive by themselves from the company\'s job tool, and what the owner does to connect it. Which listing providers are connected (none in this version) and what Google Business Profile would need.' },
 }

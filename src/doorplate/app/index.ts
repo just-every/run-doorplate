@@ -1,6 +1,7 @@
 import { commands, type CommandName } from '../commands.ts'
 import { compare } from '../compare.ts'
 import { type Fact, currentFacts, fields, readFacts } from '../facts.ts'
+import { jobTool } from '../job-tool.ts'
 import { listings, readListings, requireListing } from '../listings.ts'
 import { type Command, type Context, Invalid } from '../model.ts'
 import { readNumbers } from '../numbers.ts'
@@ -13,6 +14,7 @@ import { readRules, siteNote } from '../rules.ts'
 import { companyZone } from '../zone.ts'
 import { factsPage } from './facts.ts'
 import { readForm } from './form.ts'
+import { changeJobTool } from './job-tool.ts'
 import { listingPage, listingsPage, readingPage } from './listings.ts'
 import { numbersPage } from './numbers.ts'
 import { overviewPage } from './overview.ts'
@@ -34,7 +36,7 @@ ${done.perhaps_theirs ? `<h2>Are these theirs too?</h2><p>These reviews carry a 
 <p><a href="/app/requests">Back to requests</a></p>`)
 }
 
-async function post(ctx: Context, request: Request, name: string, brand: string, owner: boolean) {
+async function post(ctx: Context, request: Request, name: string, brand: string, owner: boolean, root: string) {
   if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('This form came from another site.', 'forbidden')
   if (!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) throw new Invalid('Send this as a form.')
   if (Number(request.headers.get('Content-Length')) > largest) throw new Invalid('This is too large. Send it in parts.')
@@ -43,6 +45,7 @@ async function post(ctx: Context, request: Request, name: string, brand: string,
   const form = new URLSearchParams(body)
   let back = form.get('back') ?? '/app'
   try {
+    if (name === 'tool.connect' || name === 'tool.disconnect') return html(await changeJobTool(ctx, name, brand, owner, root))
     if (name === 'reply.approve') await approveReply(ctx, { reply_id: form.get('reply_id') })
     else {
       if (!allowed.has(name as CommandName)) throw new Invalid('There is no such action.', 'missing')
@@ -60,11 +63,11 @@ async function post(ctx: Context, request: Request, name: string, brand: string,
   return new Response(null, { status: 303, headers: { Location: `${path}${path!.includes('?') ? '&' : '?'}saved=1${anchor ? '#' + anchor : ''}`, 'Cache-Control': 'no-store' } })
 }
 
-export async function app(ctx: Context, request: Request, brand: string, role: 'owner' | 'editor') {
+export async function app(ctx: Context, request: Request, brand: string, role: 'owner' | 'editor', root: string) {
   const url = new URL(request.url), owner = role === 'owner', path = url.pathname.replace(/\/$/, '')
   if (path.startsWith('/app/do/')) {
     if (request.method !== 'POST') throw new Invalid('Open this from its page.', 'missing')
-    return post(ctx, request, path.slice(8), brand, owner)
+    return post(ctx, request, path.slice(8), brand, owner, root)
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') throw new Invalid('This page cannot be changed that way.')
   const reviews = await reviewLines(ctx)
@@ -93,7 +96,7 @@ export async function app(ctx: Context, request: Request, brand: string, role: '
       if (request_id) return html(requestPage(view, await readRequest(ctx, { request_id })))
       const { sites: notes } = await readRules(ctx, {}), all = await listings(ctx)
       const open = notes.filter(note => ['allowed', 'no_rule_found'].includes(note.asking) && all.some(row => row.site === note.site && row.review_url)).map(note => note.site)
-      return html(requestsPage(view, await jobLines(ctx), notes, open))
+      return html(requestsPage(view, await jobLines(ctx), notes, open, await jobTool(ctx)))
     }
     case '/app/reviews': return html(reviewsPage(view, reviews, await listings(ctx)))
     case '/app/numbers': return html(numbersPage(view, await readNumbers(ctx, {})))

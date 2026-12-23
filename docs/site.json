@@ -7,6 +7,7 @@
     {"title":"Look after the company","pages":[
       {"slug":"facts-and-listings","title":"Facts and listings","file":"facts-and-listings.md","summary":"Record what is true and correct what the sites say."},
       {"slug":"requests","title":"Review requests","file":"requests.md","summary":"Ask every customer once, honestly, and respect an opt-out."},
+      {"slug":"connect-jobs","title":"Jobs from your job tool","file":"connect-jobs.md","summary":"Let each finished job arrive by itself and get its request."},
       {"slug":"reviews","title":"Reviews and answers","file":"reviews.md","summary":"Record reviews once and get your answers live."},
       {"slug":"numbers","title":"Numbers","file":"numbers.md","summary":"Follow rating, number, answer time and enquiries."},
       {"slug":"connect-google","title":"Google Business Profile","file":"connect-google.md","summary":"What works today without a connection, and what one needs."}

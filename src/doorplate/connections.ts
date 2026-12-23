@@ -1,6 +1,8 @@
-// The seam for a listing provider. Nothing is connected in this version and no
+// The seam for a listing provider. No provider is connected in this version and no
 // tool pretends otherwise. A connection reads and posts through this shape and
 // hands its reviews to the same records as pasted text and files.
+import { jobTool } from './job-tool.ts'
+import type { Context } from './model.ts'
 import type { Given } from './reviews.ts'
 import type { Says } from './listings.ts'
 
@@ -14,8 +16,13 @@ export interface ListingConnection {
   postReply(site_ref: string, text: string): Promise<{ text: string; posted_at: string }>
 }
 
-export async function readConnections() {
-  return { connections: [{
+/** What the owner does to let finished jobs arrive by themselves. */
+const jobToolSteps = ['Open Requests in the app and choose Connect the job tool. It shows an address and a signing secret, once.', 'Enter both in the job tool, where it asks for the review tool. In Glove: More, Team, Connected tools.']
+
+export async function readConnections(ctx: Context) {
+  const tool = await jobTool(ctx)
+  return { job_tool: tool ? { state: 'connected', ...tool, does: 'Each finished job is recorded by itself and its request is prepared. Read it with doorplate.request.list {"state":"to_send"}, then send it and record the proof.' }
+    : { state: 'not_connected', works_without: 'Record each finished job with doorplate.job.record.', owner_steps: jobToolSteps }, connections: [{
     site: 'google', name: 'Google Business Profile', state: 'not_connected',
     works_without: 'Everything. Paste what the profile shows, or import a saved reviews list with doorplate.review.import and format google_json.',
     would_add: ['Read the verified profile and its reviews without pasting', 'Post an approved reply and read it back'],

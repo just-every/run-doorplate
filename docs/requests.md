@@ -1,4 +1,4 @@
-Record every finished job, whatever the customer may think of it. Doorplate prepares one request for each, in the same words for everyone, and at most one follow-up.
+Record every finished job, whatever the customer may think of it, or [let your job tool send them](/docs/connect-jobs). Doorplate prepares one request for each, in the same words for everyone, and at most one follow-up.
 
 To correct a job, record its number again with what changed. What you leave out stays. After its request went out, the customer and the date stay as they are.
 

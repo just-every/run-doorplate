@@ -506,6 +506,7 @@
       ],
       "clauses": [
         "DOORPLATE-AGENT-001",
+        "ASK-003",
         "CONNECT-001"
       ],
       "inputSchema": {

@@ -1,5 +1,6 @@
 // The promises a business would notice breaking, through the agent door on a real local store.
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
 import { expireContacts } from '../src/doorplate/people.ts'
 import { autonomousPolicy, heldPolicy } from './agent-signing.mjs'
@@ -97,6 +98,58 @@ test('one honest request, one follow-up, and an opt-out that nothing undoes', as
   await write('request.record', { request_id: third.request_id, outcome: 'handed_over', at: new Date().toISOString(), by: 'Ines', evidence: 'Printed.' })
   assert.deepEqual((await write('optout.record', { job_id, said_at: day(1), evidence: 'At the counter.' })).sent_after_optout, [third.request_id])
   assert.throws(() => sql.exec('DELETE FROM doorplate_optouts'), /final/)
+})
+
+test('a finished job arrives from the job tool by itself and gets its one request', async t => {
+  const { read, write, sql, web, cookie } = await company(t)
+  const act = (name, headers = {}) => web(new Request(`https://doorplate.test/app/do/${name}`, { method: 'POST', headers: { origin: 'https://doorplate.test', cookie, 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: '' }))
+  const connect = async () => {
+    const shown = await (await act('tool.connect')).text()
+    return { address: shown.match(/<pre id="address">([^<]+)/)[1], secret: shown.match(/<pre id="secret">([^<]+)/)[1] }
+  }
+  let tool = await connect()
+  const send = async (event, { at = Math.floor(Date.now() / 1000), secret = tool.secret } = {}) => {
+    const body = JSON.stringify(event)
+    return (await web(new Request(tool.address, { method: 'POST', body, headers: { 'x-orbit-timestamp': String(at), 'x-orbit-signature': createHmac('sha256', secret).update(`${at}.${body}`).digest('hex') } }))).status
+  }
+  const finished = (eventId, job, customer, data) => ({ eventId, type: 'job.finished', subject: 'Sweep', occurredAt: day(1), email: `${customer}@example.invalid`,
+    data: { job, customer, name: customer, service: 'Sweep one flue', invoice: 'open', openProblem: false, doNotContact: false, ...data } })
+  const changed = (eventId, customer, data) => ({ eventId, type: 'customer.changed', subject: 'Customer changed', occurredAt: day(0), data: { customer, openProblem: false, doNotContact: false, undone: false, ...data } })
+  const states = async () => Object.fromEntries((await read('request.list', {})).jobs.map(job => [job.ref, job.state]))
+
+  const first = finished('e1', 'job-1', 'mara')
+  assert.equal(await send(first, { secret: 'another secret' }), 401)
+  assert.equal(await send(first, { at: Math.floor(Date.now() / 1000) - 400 }), 401)
+  assert.deepEqual(await states(), {})
+  assert.deepEqual([await send(first), await send(first), await send({ ...first, occurredAt: day(2) })], [200, 200, 409])
+  // The unhappy customer is asked in the same way. A second job on the same day is not a second request.
+  assert.equal(await send(finished('e2', 'job-2', 'jon', { openProblem: true })), 200)
+  assert.equal(await send(finished('e3', 'job-3', 'mara')), 200)
+  assert.equal(await send(finished('e4', 'job-4', 'tess', { doNotContact: true })), 200)
+  assert.equal(await send(finished('e5', 'job-5', 'omar')), 200)
+  assert.deepEqual(await states(), { 'job-1': 'to_send', 'job-2': 'to_send', 'job-3': 'skipped', 'job-4': 'opted_out', 'job-5': 'to_send' })
+  const { jobs } = await read('request.list', {}), request = ref => read('request.read', { request_id: jobs.find(job => job.ref === ref).requests[0].request_id })
+  assert.deepEqual([(await request('job-1')).may_send, (await request('job-1')).to.email], [true, 'mara@example.invalid'])
+  // What changes later holds for a request that is prepared and not sent.
+  assert.equal(await send(changed('e6', 'omar', { job: 'job-5', undone: true })), 200)
+  assert.equal(await send(changed('e7', 'jon', { doNotContact: true })), 200)
+  assert.deepEqual([(await request('job-5')).may_send, (await request('job-2')).may_send], [false, false])
+  assert.equal(await send(finished('e8', 'job-5', 'omar', { service: 'Sweep again' })), 200)
+  assert.equal((await request('job-5')).may_send, true)
+  // Erased stays erased, also when the job tool finishes the job again.
+  await write('person.erase', { email: 'mara@example.invalid' })
+  assert.equal(await send(finished('e9', 'job-1', 'mara')), 200)
+  assert.doesNotMatch(JSON.stringify(['doorplate_jobs', 'doorplate_job_events'].map(name => sql.prepare(`SELECT * FROM ${name}`).all().filter(row => row.job_id || row.ref === 'job-1'))), /mara@/)
+
+  assert.equal(JSON.stringify(sql.prepare('SELECT * FROM doorplate_job_tool').all()).includes(tool.secret), false)
+  const { job_tool } = await read('connection.read', {})
+  assert.deepEqual([job_tool.state, job_tool.events, JSON.stringify(job_tool).includes(tool.secret)], ['connected', 9, false])
+  const old = tool.secret
+  tool = await connect()
+  assert.deepEqual([await send(finished('e10', 'job-6', 'kit'), { secret: old }), await send(finished('e10', 'job-6', 'kit'))], [401, 200])
+  assert.equal((await act('tool.connect', { origin: 'https://elsewhere.example' })).status, 403)
+  assert.equal((await act('tool.disconnect')).status, 200)
+  assert.equal(await send(finished('e11', 'job-7', 'kit')), 401)
 })
 
 test('erasing a person leaves nothing that names them, and they are still never asked', async t => {

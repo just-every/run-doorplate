@@ -1,6 +1,7 @@
 import type { Context, Input } from './model.ts'
 import { companyName, currentFacts, fields, type Field } from './facts.ts'
 import { compare } from './compare.ts'
+import { jobTool } from './job-tool.ts'
 import { listings } from './listings.ts'
 import { latestEnquiries } from './numbers.ts'
 import { jobLines } from './requests.ts'
@@ -12,8 +13,8 @@ export interface Step { do: string; why: string; tool: string; app: string; coun
 
 /** Everything the overview page and doorplate.workspace.read need, read once. */
 export async function overview(ctx: Context) {
-  const [facts, all, compared, jobs, reviews, enquiries, zone] = await Promise.all([
-    currentFacts(ctx), listings(ctx), compare(ctx), jobLines(ctx), reviewLines(ctx), latestEnquiries(ctx), companyZone(ctx.db)])
+  const [facts, all, compared, jobs, reviews, enquiries, zone, tool] = await Promise.all([
+    currentFacts(ctx), listings(ctx), compare(ctx), jobLines(ctx), reviewLines(ctx), latestEnquiries(ctx), companyZone(ctx.db), jobTool(ctx)])
   const missing = fields.filter(field => !facts[field]), unconfirmed = fields.filter(field => facts[field] && !facts[field]!.confirmed_by)
   const steps: Step[] = []
   const add = (test: unknown, step: Step) => { if (test) steps.push(step) }
@@ -38,6 +39,7 @@ export async function overview(ctx: Context) {
   add(jobsIn('to_send').length, { do: `Send or hand over ${plural(jobsIn('to_send').length, 'prepared request')} and record what happened`, why: 'Prepared is not sent.', tool: 'doorplate.request.list {"state":"to_send"}', app: '/app/requests', count: jobsIn('to_send').length })
   add(jobsIn('not_asked').length, { do: `Ask about ${plural(jobsIn('not_asked').length, 'job')} not asked yet`, why: 'Every customer is asked, whatever they may think.', tool: 'doorplate.request.list {"state":"not_asked"}', app: '/app/requests', count: jobsIn('not_asked').length })
   add(jobsIn('follow_up_due').length, { do: `Prepare the one follow-up for ${plural(jobsIn('follow_up_due').length, 'job')}, if no review came`, why: 'Look for a review by this customer first.', tool: 'doorplate.request.list {"state":"follow_up_due"}', app: '/app/requests', count: jobsIn('follow_up_due').length })
+  add(!jobs.length && !tool, { do: 'Ask the owner to connect the tool that holds the company\'s jobs, or record each finished job by hand', why: 'Connected, every finished job arrives by itself and its request is prepared.', tool: 'doorplate.connection.read {}', app: '/app/requests' })
   const last = new Date(Date.UTC(Number(ctx.now.slice(0, 4)), Number(ctx.now.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7)
   const uncounted = [...new Set(all.filter(row => row.state === 'found').map(row => row.site))].filter(site => (enquiries[site]?.month ?? '') < last)
   add(uncounted.length, { do: `Record the enquiries of ${last} from ${uncounted.map(site => siteName(site, all.find(row => row.site === site)?.site_name)).join(', ')}, if the owner knows them`, why: 'Without a number nobody can say what a listing brings in.', tool: 'doorplate.enquiry.record', app: '/app/numbers' })
@@ -46,7 +48,7 @@ export async function overview(ctx: Context) {
   const unrated = all.filter(row => row.state === 'found' && rated.some(({ listing_id, last }) => listing_id === row.id && last.slice(0, 7) < ctx.now.slice(0, 7)))
   add(unrated.length, { do: `Read the rating and number of reviews of this month on ${unrated.map(row => row.site_name).join(', ')}`, why: 'A month without a reading stays unknown.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: unrated.length })
 
-  return { facts, missing, unconfirmed, listings: all, compared, jobs, reviews, steps, zone }
+  return { facts, missing, unconfirmed, listings: all, compared, jobs, reviews, steps, zone, tool }
 }
 
 export async function readWorkspace(ctx: Context, _input: Input) {
@@ -60,6 +62,6 @@ export async function readWorkspace(ctx: Context, _input: Input) {
     listings: all.listings.map(row => ({ listing_id: row.id, site: row.site, state: row.state, url: row.url, ownership: row.ownership,
       open_differences: all.compared.differences.filter(item => item.listing_id === row.id && item.state !== 'submitted').length })),
     jobs: count(all.jobs), reviews: count(all.reviews),
-    not_connected: ['Google Business Profile'],
+    not_connected: [...(all.tool ? [] : ['Job tool']), 'Google Business Profile'],
   }
 }

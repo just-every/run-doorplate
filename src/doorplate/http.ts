@@ -6,6 +6,8 @@ import { agentResponse } from './agent/index.ts'
 import { app } from './app/index.ts'
 import { problem } from './app/shell.ts'
 import { stopPage } from './app/stop.ts'
+import { jobEvents } from './job-events.ts'
+import { jobToolPath } from './job-tool.ts'
 import { Invalid } from './model.ts'
 
 export async function doorplate(request: Request, env: Bindings) {
@@ -16,13 +18,14 @@ export async function doorplate(request: Request, env: Bindings) {
   const base = { db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString() }
   try {
     if (pathname === '/api/rer/business-settings') return await business().handle(request)
+    if (pathname === jobToolPath) return await jobEvents({ ...base, actor: 'Job tool' }, env.SESSION_SECRET, request)
     if (pathname.startsWith('/stop/')) return await stopPage({ ...base, actor: 'The customer' }, request, await name())
     if (pathname === '/app' || pathname.startsWith('/app/')) {
       const session = await operatorAuth(env).getSession(request)
       if (!session) return new Response(null, { status: 303, headers: { Location: '/signin', 'Cache-Control': 'no-store' } })
       const role = workspaceRole({ role: session.operator.role, active: session.operator.status === 'active' })
       if (!role) throw new Invalid('Your account has no access to this workspace.', 'forbidden')
-      return await app({ ...base, actor: session.operator.displayName || session.operator.email }, request, await name(), role)
+      return await app({ ...base, actor: session.operator.displayName || session.operator.email }, request, await name(), role, env.SESSION_SECRET)
     }
     return await agentResponse(request, env)
   } catch (error) {

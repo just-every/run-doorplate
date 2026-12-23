@@ -51,6 +51,13 @@ const requestsOf = async (ctx: Context, jobId: string) =>
   (await ctx.db.prepare('SELECT * FROM doorplate_requests WHERE job_id=? ORDER BY step').bind(jobId).all<Request>()).results
 const provenAt = (request?: Request) => request && ['sent', 'handed_over'].includes(request.outcome) ? request.outcome_at : null
 
+/** Other jobs of the same address or number on the same day of the company. */
+export async function sameCustomerAndDay(ctx: Pick<Context, 'db'>, job: Marks & { ref: string; finished_on: string }) {
+  const [zone, { results }] = await Promise.all([companyZone(ctx.db), ctx.db.prepare('SELECT ref, finished_on, skip_reason FROM doorplate_jobs WHERE ref<>? AND (email_mark=? OR phone_mark=?)')
+    .bind(job.ref, job.email_mark, job.phone_mark).all<{ ref: string; finished_on: string; skip_reason: string | null }>()])
+  return results.filter(row => dayOf(zone, row.finished_on) === dayOf(zone, job.finished_on))
+}
+
 export async function recordJob(ctx: Context, input: Input) {
   const ref = text(input, 'ref')!
   const finished = dayOrInstant(ctx, input.finished_on, 'finished_on')
@@ -71,8 +78,7 @@ export async function recordJob(ctx: Context, input: Input) {
   // The same day is the company's day, also where one job was recorded with a time and the other without.
   const zone = await companyZone(ctx.db), day = dayOf(zone, finished)
   const onThatDay = (rows: Array<{ ref: string; finished_on: string }>) => rows.find(row => dayOf(zone, row.finished_on) === day)?.ref ?? null
-  const twin = same ? null : onThatDay((await ctx.db.prepare('SELECT ref, finished_on FROM doorplate_jobs WHERE ref<>? AND (email_mark=? OR phone_mark=?)')
-    .bind(ref, known.email_mark, known.phone_mark).all<{ ref: string; finished_on: string }>()).results)
+  const twin = same ? null : (await sameCustomerAndDay(ctx, { ref, finished_on: finished, ...known }))[0]?.ref ?? null
   if (twin && input.another_job !== true) {
     throw new Invalid(`${twin} is already on record for the same customer on the same day.`, 'already_done',
       'If this is the same job, use that ref. If it really is another job for this customer, repeat the call with another_job:true and a new idempotency_key.')
@@ -139,6 +145,7 @@ export async function prepareRequest(ctx: Context, input: Input) {
   const before = await requestsOf(ctx, job.id), [first] = before, old = before[step - 1]
   const line = text(input, 'personal_line')
   if (line) checkPersonalLine(line)
+  if (old && job.skip_reason && !provenAt(old)) await write(ctx, ctx.db.prepare('UPDATE doorplate_jobs SET skip_reason=NULL, skipped_at=NULL WHERE id=?').bind(job.id))
   if (old) return { ...brief(old, job), already: true, note: step === 1 ? 'This job already has its one request. It was not prepared again.' : 'This job already has its one follow-up. There is no third request.' }
   await refusePerson(ctx, job)
   if (step === 2) {
@@ -207,6 +214,7 @@ export async function readRequest(ctx: Context, input: Input) {
   const company = companyName(await currentFacts(ctx)), zone = await companyZone(ctx.db), sentFirst = provenAt(first)
   const stopped = await refusal(ctx, job)
   let reason = stopped?.message ?? (provenAt(request) ? `It was already ${request.outcome === 'sent' ? 'sent' : 'handed over'} at ${request.outcome_at}. Do not send it again.` : null)
+  if (!reason && job.skip_reason) reason = `${job.ref} is on record as a job not to ask about (${job.skip_reason}). If that was wrong, prepare the request again with doorplate.request.prepare.`
   if (!reason && !company) reason = 'The company name is not on record, so the text has no sender. Save the name with doorplate.fact.save.'
   if (!reason) try { refuseSite(await siteNote(ctx, listing.site, listing.site_name), zone) } catch (error) { reason = (error as Error).message }
   const stop = `${ctx.origin}/stop/${request.stop_token}`

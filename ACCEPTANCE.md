@@ -8,10 +8,10 @@ The primary journey: The company's agent records the confirmed facts, reads each
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 10 | 0 | 1 | 11 |
+| Core | 11 | 0 | 1 | 12 |
 | Agent surface | 0 | 0 | 0 | 0 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 10 | 0 | 3 | 13 |
+| Full target | 11 | 0 | 3 | 14 |
 
 Judged from the code and tests at commit `a34b6d8ed4ab7a3342bba2c47ea651b503830935` (2026-12-22). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
 
@@ -107,6 +107,21 @@ Core · published · **done**
 4. A customer without email or phone says stop. Their job is not asked.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/open.mjs`
+**Gap.** None.
+
+#### ASK-003 — Finished jobs arrive by themselves
+
+Core · published · **done**
+
+**Requirement.** The owner connects the tool that holds the company's jobs with an address and a signing secret shown once. Each finished job it reports is recorded once and its request is prepared under the same rules as any other. A customer who wants no messages there is opted out here. A finished job that is undone before its request went out may no longer be asked about. An open problem is no reason to leave a customer out.
+
+**Acceptance.**
+
+1. Report a finished job twice. One job and one prepared request exist. The same event with other content is refused.
+2. Report a job with a wrong or outdated signature, or after the owner made a new secret. It is refused and nothing is recorded.
+3. Report a customer who wants no messages, then a job that is undone. Neither request may be sent.
+
+**Evidence.** `tests/doorplate.test.mjs`
 **Gap.** None.
 
 ### Core · Reviews and answers

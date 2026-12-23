@@ -2,6 +2,8 @@ import type { JobLine, JobState } from '../requests.ts'
 import { type readRequest, followUpAfter } from '../requests.ts'
 import { rules, type SiteNote } from '../rules.ts'
 import { siteName } from '../sites.ts'
+import type { JobTool } from '../job-tool.ts'
+import { jobToolCard } from './job-tool.ts'
 import { noteSource } from './listings.ts'
 import { dayOf } from '../zone.ts'
 import { check,e, form, hidden, input, moment, type View, page, pill, select, unknown, whenIn } from './shell.ts'
@@ -13,7 +15,7 @@ const states: Record<JobState, [string, string]> = {
 const outcomes: Record<string, string> = { prepared: 'prepared', sent: 'sent', handed_over: 'given to the customer', not_sent: 'not sent' }
 const reasons: Array<[string, string]> = [['no_contact', 'No way to reach the customer'], ['no_site_allows_asking', 'No site allows asking'], ['job_cancelled', 'The job was cancelled'], ['not_a_customer', 'Not a customer'], ['too_long_ago', 'Too long ago'], ['asked_for_another_job', 'The same customer was asked about another job']]
 
-export function requestsPage(view: View, jobs: JobLine[], notes: SiteNote[], open: string[]) {
+export function requestsPage(view: View, jobs: JobLine[], notes: SiteNote[], open: string[], tool: JobTool | null) {
   const filter = view.url.searchParams.get('state'), shown = filter ? jobs.filter(job => job.state === filter) : jobs, back = '/app/requests', when = whenIn(view.zone)
   const count = (state: JobState) => jobs.filter(job => job.state === state).length
   const rows = shown.length ? `<ul class="list">${shown.slice(0, 200).map(job => {
@@ -27,6 +29,7 @@ ${job.state === 'opted_out' || job.state === 'erased' ? '' : `<details><summary>
   }).join('')}</ul>${shown.length > 200 ? `<p class="soft">These are the newest 200 of ${shown.length}. Choose a state above to see others.</p>` : ''}` : `<p class="empty">${filter ? 'No job is in this state.' : 'No job is on record. Record every finished job, whatever the customer may think of it.'}</p>`
   return page(view, 'Requests', 'Review requests', `One honest request for each job and at most one follow-up, ${followUpAfter} days later. Doorplate prepares the text. It never sends it.`, `<div class="two"><div class="stack"><section class="card"><div class="row" style="margin-bottom:12px">${jobs.length ? [`<a href="${back}">All ${jobs.length}</a>`, ...(Object.keys(states) as JobState[]).filter(count).map(state => `<a href="${back}?state=${state}">${count(state)} ${states[state][0]}</a>`)].join('<span class="soft">·</span>') : '<h2>Jobs</h2>'}</div>${rows}</section></div>
 <div class="stack"><section class="card"><h2>Record a job</h2>${form('job.record', back, `<div class="pair">${input('ref', 'Your number for the job', { required: true, max: 120 })}${input('finished_on', 'Finished on', { type: 'date', value: view.zone ? dayOf(view.zone, view.now) : '', required: true, help: view.zone ? undefined : 'To start with today here, set the company\'s time zone under <a href="/app/facts">Facts</a>.' })}</div>${select('kind', 'What it was', [['finished_job', 'A finished job'], ['good_moment', 'A good moment, such as a solved case']])}${input('what', 'What was done')}${input('name', 'Customer', { max: 120, help: 'As you would address them.' })}<div class="pair">${input('email', 'Email', { type: 'email', max: 320 })}${input('phone', 'Phone', { type: 'tel', max: 60 })}</div>${check('another_job', 'This is another job for the same customer on the same day')}`, 'Record the job')}</section>
+${jobToolCard(view, tool)}
 <section class="card"><h2>Someone wants no messages</h2><p class="soft">Final. It holds for every job, and nothing can undo it.</p>${form('optout.record', back, `<div class="pair">${input('email', 'Email', { type: 'email', max: 320 })}${input('phone', 'Phone', { type: 'tel', max: 60 })}</div>${moment('said_at', 'When they said it', view.now)}${input('evidence', 'How they said it', { required: true, max: 1000 })}`, 'Never ask again')}</section>
 ${view.owner ? `<section class="card"><h2>Erase a person</h2><p class="soft">Removes the name, contact, what was done, the reviews on their jobs, and their part of saved copies and waiting calls. Keeps a one-way mark, so they are never asked again. Cannot be undone. Erase someone who only wrote a review from <a href="/app/reviews">Reviews</a>.</p>${form('person.erase', back, `<div class="pair">${input('email', 'Email', { type: 'email', max: 320 })}${input('phone', 'Phone', { type: 'tel', max: 60 })}</div>`, 'Erase this person', 'danger')}</section>` : ''}
 <section class="card"><h2>Rules</h2><ul class="list">${rules.map(row => `<li>${e(row.rule)}<small style="display:block">${e(row.reason)}</small></li>`).join('')}</ul></section>

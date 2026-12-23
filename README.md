@@ -34,6 +34,10 @@ pnpm build
 pnpm play
 ```
 
+## Finished jobs
+
+The owner can [connect the tool that holds the company's jobs](docs/connect-jobs.md), such as Glove. Each finished job then arrives by itself and its request is prepared. Without it, you or your agent record each job.
+
 ## Limits
 
 Doorplate opens no listing site, sends no message and posts nothing. There is no connection to Google Business Profile yet. [What one needs](docs/connect-google.md) is written down. One installation serves one company with one set of facts.
