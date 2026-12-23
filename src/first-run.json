@@ -6,7 +6,7 @@
     "website": { "label": "website", "optional": true },
     "hours": { "label": "weekly hours", "optional": true },
     "offers": { "label": "services", "optional": true },
-    "category": { "label": "category, such as Chimney sweep", "optional": true },
-    "serviceArea": { "label": "towns or postcodes it works in, separated by commas", "optional": true }
+    "category": { "label": "category", "optional": true },
+    "serviceArea": { "label": "service area", "optional": true }
   }
 }
