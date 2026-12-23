@@ -200,7 +200,7 @@ const brief = (request: Request, job: Job) => ({ request_id: request.id, job_id:
 
 async function refusal(ctx: Context, job: Job): Promise<Invalid | null> {
   const stopped = await optedOut(ctx, job)
-  if (stopped) return new Invalid(stopped.reason === 'erased' ? 'This person was erased and must never be asked.' : `This person opted out on ${dayText(await companyZone(ctx.db), noteOf(stopped).at)}${whereSaid(stopped) ? ` (${whereSaid(stopped)})` : ''}. That is final.`, 'opted_out')
+  if (stopped) return new Invalid(stopped.reason === 'erased' ? 'This person was erased and must never be asked.' : `This person opted out on ${dayText(await companyZone(ctx.db), noteOf(stopped).at)}.${whereSaid(stopped) ? ` Where they said it: ${whereSaid(stopped)}.` : ''} That is final.`, 'opted_out')
   if (job.erased_at) return new Invalid('The contact details of this job are gone, because they were erased or reached the end of their time.', 'missing')
   const review = await ctx.db.prepare('SELECT id FROM doorplate_reviews WHERE job_id=? LIMIT 1').bind(job.id).first<string>('id')
   if (review) return new Invalid(`This customer already wrote a review for this job (${review}).`, 'already_done')

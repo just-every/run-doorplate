@@ -301,7 +301,7 @@ test('who said stop to another tool gets no request, also not one that waits alr
   for (const request_id of [mara, jan]) {
     const request = await read('request.read', { request_id })
     assert.deepEqual([request.may_send, request.to, request.text], [false, null, undefined])
-    assert.match(request.reason, /opted out on .+ \(Newsletter, the link in a letter\)/)
+    assert.match(request.reason, /opted out on .+ Where they said it: Newsletter, the link in a letter\./)
   }
   const path = '/agents/api/approvals/' + approval.id, shown = (await (await send(path, undefined, { cookie })).json()).approval
   await send(path + '/approve', { revision: shown.revision, summary_sha256: shown.summary_sha256 }, { cookie })
@@ -390,7 +390,7 @@ test('an installation that sends through the company\'s mail relay tells it ever
   await tellStops(env)
   assert.deepEqual(told, ['before@example.invalid'])
   assert.equal((await read('request.read', { request_id: kay })).may_send, true)
-  assert.match((await read('request.read', { request_id: mara })).reason, /opted out on .+ \(The company’s mail relay\)/)
+  assert.match((await read('request.read', { request_id: mara })).reason, /opted out on .+ Where they said it: The company’s mail relay\./)
   await write('stops.take', { stops: [stop('kay@example.invalid')] })
   await tellStops(env)
   assert.deepEqual(told, ['before@example.invalid', 'kay@example.invalid'], 'a stop the relay named is not told back')
