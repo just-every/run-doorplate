@@ -377,7 +377,7 @@ test('an installation that sends through the company\'s mail relay tells it ever
     if (!up) return new Response(null, { status })
     const given = JSON.parse(body), [, path] = /^https:\/\/relay\.example\/api\/managed-mail\/outside\/(.+)$/.exec(url)
     if (path === 'opt-outs') { told.push(...given.opt_outs.map(row => row.email)); return Response.json({ invalid: [] }) }
-    const hits = stopped.filter(row => given.emails.includes(row.email))
+    const hits = stopped.filter(row => !row.email.includes('@') || given.emails.includes(row.email))
     return Response.json({ opted_out: hits.map(row => row.email), opt_outs: hits })
   })
   // While the relay is silent nobody can tell, so nothing is handed out and nothing counts as told.
@@ -401,11 +401,18 @@ test('an installation that sends through the company\'s mail relay tells it ever
   await tellStops(env)
   await tellStops(env)
   assert.deepEqual(told, ['before@example.invalid'])
+  // Somebody said stop, and the relay's answer does not say who.
+  stopped.push({ email: 'kay at example.invalid', at: day(1) })
+  await silent(/no answer that Doorplate can read/)
+  stopped.pop()
   assert.equal((await read('request.read', { request_id: kay })).may_send, true)
   assert.match((await read('request.read', { request_id: mara })).reason, /opted out on .+ Where they said it: The company’s mail relay\./)
   await write('stops.take', { stops: [stop('kay@example.invalid')] })
   await tellStops(env)
   assert.deepEqual(told, ['before@example.invalid', 'kay@example.invalid'], 'a stop the relay named is not told back')
+  await write('stops.take', { stops: [stop('kay@example.invalid', { at: day(0) })] })
+  await tellStops(env)
+  assert.deepEqual(told.slice(2), ['kay@example.invalid'], 'the relay hears the later day too')
   await write('person.erase', { email: 'before@example.invalid' })
 })
 
