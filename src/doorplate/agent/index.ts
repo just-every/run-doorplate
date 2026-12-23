@@ -43,8 +43,10 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   const people = operatorAuthPeople({ db: bindings.DB, allowList: authConfig(bindings).allowList, session: request => auth.getSession(request),
     // A paired owner can always show who they are: Open in the Business. An unpaired tool without mail has no way to ask for that.
     ...(trust ? { provesPerson: (request: Request) => auth.provesPerson!(request) } : {}) })
+  // With settings that reach no relay nothing can be asked, so requests wait and agents carry the stops.
+  const carries = !!relay && !!bindings.MAIL_API_KEY && /^https:\/\/[^/]+\/api\/managed-mail\/send$/.test(bindings.MAIL_RELAY_URL ?? '')
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust, db: bindings.DB,
-    people, ownKeys, ...agentRegistry(people.person, relay), capabilities, prompts, answers, instructions: `${instructions} ${STOP_ROUND(seed, relay !== undefined)}`,
+    people, ownKeys, ...agentRegistry(people.person, relay), capabilities, prompts, answers, instructions: `${instructions} ${STOP_ROUND(seed, carries)}`,
   }).handle(request)
 }
