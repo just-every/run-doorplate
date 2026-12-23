@@ -52,7 +52,8 @@ const worker = {
     const product = await doorplate(request, runtimeBindings(env))
     if (product) {
       if (request.method !== 'GET' && request.method !== 'HEAD') execution.waitUntil(tellStops(runtimeBindings(env)))
-      return product
+      // A refusal can come before the body is read. Unread, it can cost the caller this answer or the next one.
+      return rejectedResponse(request, product)
     }
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },

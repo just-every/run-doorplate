@@ -38,6 +38,12 @@ try {
   for (const path of ['/missing', '/health/extra', '/api', '/api/missing']) {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path)
   }
+  // A call refused before its body is read still brings its answer, every time.
+  for (let turn = 0; turn < 100; turn++) {
+    const refused = await fetch(`${origin}/agents/api/keys`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Helper', access: 'work', days: 7 }) })
+    const answer = await refused.text()
+    assert.ok([401, 403].includes(refused.status) && answer.startsWith('{"code":'), `call ${turn}: ${refused.status} ${answer}`)
+  }
   console.log('HTTP-001 passed against emitted local Worker: health, the installed homepage, HTTP and document 404s')
 } finally {
   worker.kill('SIGTERM')
