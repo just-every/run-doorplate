@@ -33,7 +33,7 @@ const rating = { type: 'number', minimum: 0, maximum: 10, description: 'The aver
 const reviewCount = { type: 'integer', minimum: 0, maximum: 10_000_000, description: 'The number of reviews the page shows.' }
 
 export const schemas: Record<CommandName, JsonSchemaObject> = {
-  'workspace.read': closed([], { since: dayOrMoment('For a report: also give what came and what was done since then, such as the day of the last report.') }),
+  'workspace.read': closed([], { since: dayOrMoment('For a report: also give what came and what was done since then. Give the time of the last report. A day counts from its beginning.') }),
   'rules.read': closed([], { site }),
   'rules.save': closed(['site', 'asking', 'note', 'quote', 'source_url', 'read_at'], {
     site, asking: { enum: ['allowed', 'forbidden', 'no_rule_found', 'unclear'], description: 'May a business ask its customers for a review on this site? no_rule_found: you searched the site\'s rules and they say nothing.' },

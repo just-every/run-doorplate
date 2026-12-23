@@ -36,10 +36,11 @@ Call `doorplate.workspace.read`. It returns what to do next, with the tool for e
 
 ## A weekly message to the owner
 
-1. Open each public page. Record its reviews, rating and number of reviews with one `doorplate.review.record`. The facts on the page need `doorplate.listing.record_reading` only when you check them.
-2. Match new reviews to jobs with `doorplate.review.match` where name and time fit.
-3. Call `doorplate.workspace.read` with `since`, the day of the last message. `came_since` gives the reviews that came, rating and number before and now, jobs, requests sent and people who said no. A review that was there when you first looked is not counted as new.
-4. Tell the owner what came, good and bad, what is unknown and what waits for them. Doorplate sends no message and no reminder, so keep the day yourself.
+1. Read what customers wrote to the company's mailbox. Record every no with `doorplate.optout.record` before anything else goes out.
+2. Open each public page. Record its reviews, rating and number of reviews with one `doorplate.review.record`. The facts on the page need `doorplate.listing.record_reading` only when you check them.
+3. Match new reviews to jobs with `doorplate.review.match` where name and time fit.
+4. Call `doorplate.workspace.read` with `since`, the time of the last message, so note it each week. `came_since` gives the reviews that came, rating and number before and now, jobs, requests sent and people who said no. A review that was there when you first looked is not counted as new.
+5. Tell the owner what came, good and bad, what is unknown and what waits for them. Doorplate sends no message and no reminder, so keep the day yourself.
 
 ## Numbers
 

@@ -27,8 +27,11 @@ export async function overview(ctx: Context) {
 
   const fresh = reviewsIn('new').filter(review => !review.at_first_look || review.version > 1), old = reviewsIn('new').length - fresh.length
   const spans = facts.hours?.published ? facts.hours.value as Hours : null, noHours = spans ? weekdays.filter(key => !spans[key]).map(key => day[key]) : []
+  const lowest = Math.min(...fresh.flatMap(review => review.rating === null ? [] : [review.rating]))
+  add(fresh.length, { do: `Read ${plural(fresh.length, 'new review')}${lowest <= 2 ? `, first the one with ${plural(lowest, 'star')},` : ''} and draft an answer, or close it if none is needed`, why: `Buyers read the newest reviews and how the company answers.${lowest <= 2 ? ' Tell the owner at once what went wrong for this customer.' : ''} A review that changed after its answer counts as new.`, tool: 'doorplate.review.read {"state":"new"}', app: '/app/reviews', count: fresh.length })
+  add(reviewsIn('draft').length, { do: `A person has to approve ${plural(reviewsIn('draft').length, 'drafted reply', 'drafted replies')}`, why: 'No reply is posted without a person\'s approval.', tool: '', app: '/app/reviews', count: reviewsIn('draft').length })
+  add(reviewsIn('approved').length, { do: `Post ${plural(reviewsIn('approved').length, 'approved reply', 'approved replies')} and record ${reviewsIn('approved').length === 1 ? 'it' : 'them'} live`, why: 'An approved reply is not on the site until someone posts it.', tool: 'doorplate.reply.record_live', app: '/app/reviews', count: reviewsIn('approved').length })
   add(unconfirmed.length, { do: `Ask the owner to confirm: ${unconfirmed.map(field => field.replace('_', ' ')).join(', ')}${noHours.length ? `. Also ask about the hours on ${noHours.join(', ')}` : ''}`, why: 'Nobody who speaks for the company has confirmed this, and corrections and requests are made from it.', tool: 'doorplate.fact.save', app: '/app/facts' })
-  add(fresh.length, { do: `Read ${plural(fresh.length, 'new review')} and draft an answer, or close it if none is needed`, why: 'Buyers read the newest reviews and how the company answers. A review that changed after its answer counts as new.', tool: 'doorplate.review.read {"state":"new"}', app: '/app/reviews', count: fresh.length })
   const top = compared.differences.find(row => row.state !== 'submitted')
   const open = compared.differences.filter(row => row.state !== 'submitted').length
   add(top, { do: `Correct ${plural(open, 'difference')}, first the ${top?.field === 'listing' ? 'missing listing' : top?.field.replace('_', ' ')} on ${top?.site_name}`, why: top?.why ?? '', tool: 'doorplate.listing.compare {}', app: '/app/listings', count: open })
@@ -39,9 +42,7 @@ export async function overview(ctx: Context) {
   add(compared.unread.length, { do: `Read ${plural(compared.unread.length, 'listing')} and record what each says`, why: 'Never read, or read too long ago to rely on.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: compared.unread.length })
   const waiting = compared.differences.filter(row => row.state === 'submitted').length
   add(waiting, { do: `Read the pages with ${plural(waiting, 'submitted correction')} again`, why: 'Only a later reading shows that a correction is live.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: waiting })
-  add(reviewsIn('approved').length, { do: `Post ${plural(reviewsIn('approved').length, 'approved reply', 'approved replies')} and record ${reviewsIn('approved').length === 1 ? 'it' : 'them'} live`, why: 'An approved reply is not on the site until someone posts it.', tool: 'doorplate.reply.record_live', app: '/app/reviews', count: reviewsIn('approved').length })
-  add(reviewsIn('draft').length, { do: `A person has to approve ${plural(reviewsIn('draft').length, 'drafted reply', 'drafted replies')}`, why: 'No reply is posted without a person\'s approval.', tool: '', app: '/app/reviews', count: reviewsIn('draft').length })
-  add(jobsIn('to_send').length, { do: `Send or hand over ${plural(jobsIn('to_send').length, 'prepared request')} and record what happened`, why: 'Prepared is not sent.', tool: 'doorplate.request.list {"state":"to_send"}', app: '/app/requests', count: jobsIn('to_send').length })
+  add(jobsIn('to_send').length, { do: `Send or hand over ${plural(jobsIn('to_send').length, 'prepared request')} and record what happened`, why: 'Prepared is not sent. Read the company\'s mailbox first and record every no.', tool: 'doorplate.request.list {"state":"to_send"}', app: '/app/requests', count: jobsIn('to_send').length })
   const early = jobsIn('not_asked').filter(job => job.finished_before_connection).length, unasked = jobsIn('not_asked').length - early
   add(unasked, { do: `Ask about ${plural(unasked, 'job')} not asked yet`, why: 'Every customer is asked, whatever they may think.', tool: 'doorplate.request.list {"state":"not_asked"}', app: '/app/requests', count: unasked })
   add(early, { do: `Ask the owner whether the job tool asked the ${early === 1 ? 'customer' : 'customers'} of ${plural(early, 'job')} itself, then prepare the request or leave the job out`, why: 'These jobs finished before the job tool was connected. Doorplate cannot see what the tool sent then, and nobody should be asked twice.', tool: 'doorplate.request.list {"state":"not_asked"}', app: '/app/requests', count: early })
@@ -70,7 +71,7 @@ export async function readWorkspace(ctx: Context, input: Input) {
     listings: all.listings.map(row => ({ listing_id: row.id, site: row.site, state: row.state, url: row.url, ownership: row.ownership,
       open_differences: all.compared.differences.filter(item => item.listing_id === row.id && item.state !== 'submitted').length })),
     jobs: count(all.jobs), reviews: count(all.reviews),
-    ...(input.since === undefined ? { report: `For the owner's weekly message, read the public pages, record what they show, then call doorplate.workspace.read {"since":"${dayOf(all.zone, daysAfter(ctx.now, -7))}"} or give the day of the last message.` }
+    ...(input.since === undefined ? { report: `For the owner's weekly message, read the public pages, record what they show, then call doorplate.workspace.read {"since":"${daysAfter(ctx.now, -7)}"}, or better give the time of the last message.` }
       : { came_since: await period(ctx, input.since, all.zone, all.listings, all.reviews) }),
     not_connected: [...(all.tool ? [] : ['Job tool']), 'Google Business Profile'],
   }

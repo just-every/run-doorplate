@@ -15,7 +15,7 @@ export async function period(ctx: Context, given: unknown, zone: string | null, 
   const [readings, requests, jobs, stops] = await Promise.all([
     ctx.db.prepare('SELECT listing_id, read_at, rating, review_count FROM doorplate_readings WHERE rating IS NOT NULL OR review_count IS NOT NULL ORDER BY read_at, recorded_at').all<Totals>(),
     ctx.db.prepare("SELECT step, outcome_at FROM doorplate_requests WHERE outcome IN ('sent','handed_over')").all<{ step: number; outcome_at: string }>(),
-    ctx.db.prepare("SELECT finished_on FROM doorplate_jobs WHERE kind='finished_job'").all<{ finished_on: string }>(),
+    ctx.db.prepare("SELECT finished_on FROM doorplate_jobs WHERE kind='finished_job' AND skip_reason IS NOT 'job_cancelled'").all<{ finished_on: string }>(),
     // One no can leave a mark for the address, the number and the job.
     ctx.db.prepare("SELECT DISTINCT said_at FROM doorplate_optouts WHERE reason='opted_out'").all<{ said_at: string }>(),
   ])
