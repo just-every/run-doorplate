@@ -55,7 +55,7 @@ const journey = [
 ].map(([name, args, classes, id = name]) => ({ id, tool: 'doorplate.' + name, args, expect: classes.map(risk => ({ class: risk })) }))
 
 test('the committed agent surface is the one the tools declare', () => {
-  const surface = agentSurface({ witness: { tool: 'doorplate.workspace.read', args: {} }, journey })
+  const surface = agentSurface({ witness: { tool: 'doorplate.workspace.read', args: {} }, journey, verification: { fixtures: { module: 'tests/agent-one-day.mjs' } } })
   if (process.env.WRITE_SURFACE) writeFileSync('agent-surface.json', JSON.stringify(surface, null, 2) + '\n')
   assert.deepEqual(JSON.parse(readFileSync(new URL('../agent-surface.json', import.meta.url))), JSON.parse(JSON.stringify(surface)))
 })

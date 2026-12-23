@@ -485,6 +485,11 @@
       ]
     }
   ],
+  "verification": {
+    "fixtures": {
+      "module": "tests/agent-one-day.mjs"
+    }
+  },
   "schema": "rer-agent-surface/1",
   "seed": "doorplate",
   "specialist": "reputation",
