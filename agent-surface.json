@@ -470,6 +470,18 @@
       ]
     },
     {
+      "id": "outside.list",
+      "tool": "doorplate.outside.list",
+      "args": {
+        "since": "2026-03-01T00:00:00Z"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
       "id": "person.erase",
       "tool": "doorplate.person.erase",
       "args": {
@@ -1415,6 +1427,89 @@
       },
       "outputSchema": {
         "type": "object"
+      }
+    },
+    {
+      "name": "doorplate.outside.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DOORPLATE-AGENT-001",
+        "ASK-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "since"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "more": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "waits": {
+                  "type": "boolean"
+                },
+                "open": {
+                  "type": "object",
+                  "properties": {
+                    "tool": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "at",
+                "waits",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "more",
+          "events"
+        ],
+        "additionalProperties": false
       }
     },
     {

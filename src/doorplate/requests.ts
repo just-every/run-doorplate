@@ -1,3 +1,4 @@
+import { onlyThisComputer } from '../modules/agent-door/own-key-connection.ts'
 import { type Context, type Input, Invalid, dayOrInstant, daysAfter, daysBetween, id, instant, text } from './model.ts'
 import { companyName, currentFacts } from './facts.ts'
 import { type Listing, linkAdvice, listings, requireListing } from './listings.ts'
@@ -240,12 +241,13 @@ export async function readRequest(ctx: Context, input: Input) {
   // Until it went out, the request carries the address now on record.
   const url = linkOf(request, listing), review_url_advice = linkAdvice(listing, url)
   return { ...brief(request, job), site: listing.site, site_name: listing.site_name, may_send: !reason, ...(reason ? { reason } : {}), ...(review_url_advice ? { review_url_advice } : {}),
+    ...(!reason && onlyThisComputer(ctx.origin) ? { stop_link_advice: 'This private copy opens only on its own computer, so the customer cannot use the link that stops the messages. Send to real customers only from an installation they can reach.' } : {}),
     to: stopped ? null : { name: job.name, email: job.email, phone: job.phone },
     ...(company && !stopped ? wording({ company, site: nameForCustomers(listing.site, listing.site_name), name: job.name, line: request.personal_line, url, stop, step: request.step,
       asked_on: zone && sentFirst ? spokenDay(zone, sentFirst) : null }) : {}),
     ...(request.step === 2 && !zone && !stopped ? { date_advice: unnamedDay } : {}), ...(reason || request.step === 2 ? {} : await askedBefore(ctx, job)),
     prepared_at: request.prepared_at, prepared_by: request.prepared_by, outcome_by: request.outcome_by, evidence: request.evidence, sent_after_optout: request.after_optout === 1,
-    send_as: job.email || job.phone ? 'Send subject and text by email, or short_text as a text message. Send them unchanged, once.' : 'There is no email or phone on record. Hand the text to the owner to give to the customer.' }
+    send_as: reason ? 'Do not send it. The reason is in reason.' : job.email || job.phone ? 'Send subject and text by email, or short_text as a text message. Send them unchanged, once.' : 'There is no email or phone on record. Hand the text to the owner to give to the customer.' }
 }
 
 export async function recordRequest(ctx: Context, input: Input) {

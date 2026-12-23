@@ -4,23 +4,42 @@ Doorplate looks after what public listing and review sites say about a company: 
 
 ## Run a private copy
 
-With Node 22.20.0 and pnpm 10.12.4, run these commands in a fresh checkout.
+From an empty folder, `npx -y @runeditrun/rer dev just-every/run-doorplate` fetches the published version and starts it. It needs Node 22 or later. The first start can take ten minutes.
+
+Or, with Node 22.20.0 and pnpm 10.12.4, run these commands in a fresh checkout.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec rer dev
 ```
 
-Open the private `RER_OPEN` address on that computer. Development suppresses email. Keep this address, configuration and exports private. Stop with `pnpm exec rer dev --stop`. For a deployment use the [operations guide](OPERATIONS.md).
+Open the private `RER_OPEN` address on that computer. You are then signed in as the owner. Development suppresses email. Keep this address, configuration and exports private. Stop with `pnpm exec rer dev --stop`. For a deployment use the [operations guide](OPERATIONS.md).
 
-If you already know the company, put it into a private file and run `pnpm exec rer setup --answers FILE` first:
+## Let your own agent in
+
+The agent on your own computer, such as Claude Code or Codex, can work in Doorplate with a key. You need no Business account and no mail. This works in a private copy and in a deployment.
+
+1. Signed in as the owner, open **Agents**, then **Let your own agent in**. The page is `/agents/keys`.
+2. Name the agent, choose what it may do and for how long, and make the key. **Look only** reads everything, also the names and contacts of customers. **Look and work** also records and prepares, but cannot erase a person.
+3. The key is shown once. Copy the command shown with it and run it on the computer where the agent runs. A private copy is reachable only from its own computer, so the agent must run there too.
+4. Start a new session of the agent and ask it to look after your listings and reviews.
+
+The same page shows each key and when it was last used, and stops it at once. **Pause** under **Agents** holds every agent. Nobody but the owner can make a key, so an agent asks the owner for one.
+
+Under **Agents** you also choose what waits for your yes. For customer contacts choose **Ask first** at **Reads or transfers sensitive information**. A waiting request names the job, not the customer, so ask the agent whom it means before you approve.
+
+The agent begins with the tool `doorplate.workspace.read`, which names what to do next. Try a private copy with invented customers. Its links open only on its own computer, so a real customer could not use the link that stops the messages.
+
+## Start with what you know
+
+If you already know the company, put it into a private file. In the checkout, run `pnpm exec rer setup --answers FILE` before the first start:
 
 ```json
 { "company": { "name": "Ashby Chimney Sweeps", "timeZone": "Europe/London", "phone": "01632 960144", "website": "https://ashby.example",
   "hours": { "mon": "08:00-17:00", "sun": "closed" }, "offers": [{ "name": "Sweep one flue" }], "category": "Chimney sweep", "serviceArea": "Ashby, Moira" } }
 ```
 
-These become the first business facts, marked as not confirmed. The owner still confirms them, the time zone and whether the address is public. A fact that is already on record stays.
+Only this command reads this form. An agent reads the form of `doorplate.fact.save` in the tool's own description. These become the first business facts, marked as not confirmed. The owner still confirms them, the time zone and whether the address is public. A fact that is already on record stays.
 
 ## What it does
 
@@ -36,7 +55,7 @@ It does not ask only customers thought to be happy or steer unhappy ones elsewhe
 
 ## Work with an agent
 
-Connect an agent at `/mcp` and ask it to look after your listings and reviews. The [agent guide](src/doorplate/agent/README.md) shows a month of work. To see one played from start to end with two invented companies, build and run:
+[Let your own agent in](#let-your-own-agent-in), or connect one through a Business at `/mcp`. Ask it to look after your listings and reviews. The [agent guide](src/doorplate/agent/README.md) shows a month of work. To see one played from start to end with two invented companies, build and run:
 
 ```sh
 pnpm build

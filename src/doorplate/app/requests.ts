@@ -42,6 +42,7 @@ export function requestPage(view: View, request: Awaited<ReturnType<typeof readR
   const words = request as typeof request & { subject?: string; text?: string; short_text?: string; date_advice?: string; asked_for_other_jobs?: unknown[]; finished_before_connection?: true }, back = '/app/requests?id=' + request.request_id, when = whenIn(view.zone)
   return page(view, 'Requests', `${request.step === 1 ? 'Request' : 'Follow-up'} for ${request.ref}`, `For ${e(request.site_name)}. Prepared ${when(request.prepared_at, true)} by ${e(request.prepared_by)}.`, `<div class="two"><section class="card stack">
 ${request.may_send ? `<p class="note" style="margin:0">May be sent. Checked now.${request.review_url_advice ? `</p><p>${pill('check', 'warn')} ${e(request.review_url_advice)}` : ''}</p>` : `<p class="note stop" style="margin:0">Do not send. ${e(request.reason)}</p>`}
+${request.stop_link_advice ? `<p>${pill('check', 'warn')} ${e(request.stop_link_advice)}</p>` : ''}
 ${words.asked_for_other_jobs ? `<p>${pill('check', 'warn')} This customer was asked about another job before. If one more request would not be welcome, mark the job as not to be asked.</p>` : ''}
 ${words.finished_before_connection ? `<p>${pill('check', 'warn')} This job finished before the job tool was connected. If the job tool asked the customer itself, do not send this and mark the job as not to be asked.</p>` : ''}
 ${words.date_advice ? `<p class="soft">This follow-up names no date, because the company's time zone is not on record. Set it under <a href="/app/facts">Facts</a>.</p>` : ''}

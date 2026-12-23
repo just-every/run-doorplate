@@ -111,11 +111,13 @@ export async function recordOptout(ctx: Context, input: Input) {
     final: `This person is never asked again${alone ? ' for this job' : ', for any job'}. Nothing in Doorplate can undo it. Tell whoever sends the company's mail too: Doorplate cannot stop messages it does not know about.` }
 }
 
+/** How an opt-out by the person's own click is told from one that somebody wrote down for them. */
+export const usedLink = 'The customer used the link in the message'
 /** The person's own click on the link in a message. */
 export async function stopByToken(ctx: Context, token: string) {
   const found = await ctx.db.prepare('SELECT id, job_id FROM doorplate_requests WHERE stop_token=?').bind(token).first<{ id: string; job_id: string }>()
   if (!found) return null
-  return { found, stop: () => recordOptout(ctx, { request_id: found.id, said_at: ctx.now, evidence: 'The customer used the link in the message' }) }
+  return { found, stop: () => recordOptout(ctx, { request_id: found.id, said_at: ctx.now, evidence: usedLink }) }
 }
 
 interface Written { id: string; listing_id: string; job_id: string | null; reviewer: string | null; text: string | null; live_text: string | null; erased_at: string | null }

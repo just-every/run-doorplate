@@ -1,5 +1,13 @@
 An agent reaches Doorplate through its MCP address, `/mcp` on your installation. You decide in company policy what it may do alone and what needs approval. **Agents** in the app shows what it did.
 
+## Let your own agent in
+
+The agent on your own computer needs only a key. You need no Business account and no mail. Open **Agents**, then **Let your own agent in**. Choose **Look only** or **Look and work**, make the key and run the command shown with it on the computer where the agent runs. A private copy is reachable only from its own computer.
+
+You see each key there with its last use, and you can stop it at once. A stopped key does nothing more, and what it asked for no longer runs. Your other keys go on. No key can erase a person. **Look only** also reads the names and contacts of customers.
+
+Under **Agents** you choose what waits for your yes. For customer contacts choose **Ask first** at **Reads or transfers sensitive information**. That covers recording a job, preparing a request, reading it to send it and recording an opt-out. A waiting request names the job and leaves the customer's contact out, so ask the agent whom it means before you approve. After the first save you change these choices under **Edit policy document**, in the same list.
+
 ## What the agent does
 
 It reads what needs doing with `doorplate.workspace.read`. It opens your public pages with its own browser, or asks you to paste them, and records what they say with a copy. It compares them with your facts and tells you the exact correction. It records finished jobs, prepares requests, collects reviews and drafts answers.

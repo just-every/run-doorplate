@@ -10,7 +10,7 @@ Open **Listings** and add the page where most buyers find you. Then open that pa
 
 ## Let an agent do it
 
-Open **Agents** and connect your agent. Ask it to look after your listings and reviews. It starts with the list of things to do that you also see on the overview. Read [what stays with a person](/docs/agents).
+Open **Agents**, then **Let your own agent in**. Make a key and run the command shown with it. Ask the agent to look after your listings and reviews. It starts with the list of things to do that you also see on the overview. Read [what stays with a person](/docs/agents).
 
 ## Run it for the company
 

@@ -1,8 +1,9 @@
-import { ToolRefusal, type AgentDoorOptions, type Person, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { outsideTool, ToolRefusal, type AgentDoorOptions, type Person, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import { workspaceRole } from '../access.ts'
 import { commands, type CommandName } from '../commands.ts'
 import { type Command, type Context, type Input, Invalid } from '../model.ts'
+import { outsideStops } from '../outside.ts'
 import { reach } from '../people.ts'
 import { codes, nextStep } from './answers.ts'
 import { catalogue, type Role } from './catalogue.ts'
@@ -36,20 +37,23 @@ function summary(name: CommandName, input: Input) {
 
 export function agentRegistry(readPerson: (id: string) => Promise<Person | null>): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const roles = new Map<string, Role>()
+  // The door resolved this person already. Ask again, because a role can end while a call waits for approval.
+  async function entitled(name: string, role: Role, ctx: ToolContext) {
+    const person = await readPerson(ctx.person.id)
+    if (!person?.active || person.id !== ctx.person.id) {
+      throw new ToolRefusal('forbidden', 'The person this agent acts for is no longer active here.', { next: 'Stop calling tools for this person and report it.' })
+    }
+    if (!allows(workspaceRole(person), role)) {
+      throw new ToolRefusal('forbidden', `${name} needs the ${role} role, which the person this agent acts for does not have.`, { role, next: 'Leave this step to the owner and carry on with the rest.' })
+    }
+  }
   const tools = (Object.keys(catalogue) as CommandName[]).map((key): ToolDefinition => {
     const { title, area, reads, role = 'editor', classes, clauses, description } = catalogue[key]
     const name = `${seed}.${key}`, inputSchema = schemas[key], command = commands[key] as Command
     roles.set(name, role)
-    // The door resolved this person already. Ask again, because a role can end while a call waits for approval.
     async function guard(input: Input, ctx: ToolContext) {
       if (!validateSchema(inputSchema, input)) throw new ToolRefusal('invalid_arguments', `The arguments do not match the inputSchema of ${name}.`)
-      const person = await readPerson(ctx.person.id)
-      if (!person?.active || person.id !== ctx.person.id) {
-        throw new ToolRefusal('forbidden', 'The person this agent acts for is no longer active here.', { next: 'Stop calling tools for this person and report it.' })
-      }
-      if (!allows(workspaceRole(person), role)) {
-        throw new ToolRefusal('forbidden', `${name} needs the ${role} role, which the person this agent acts for does not have.`, { role, next: 'Leave this step to the owner and carry on with the rest.' })
-      }
+      await entitled(name, role, ctx)
     }
     return {
       name, title, description, inputSchema, outputSchema: { type: 'object' }, readOnly: reads === true, untrusted: true, clauses: ['DOORPLATE-AGENT-001', ...clauses.filter(clause => clause !== 'DOORPLATE-AGENT-001')],
@@ -68,6 +72,12 @@ export function agentRegistry(readPerson: (id: string) => Promise<Person | null>
       },
     }
   })
+  const outside = outsideTool(seed, ['DOORPLATE-AGENT-001', 'ASK-002'], async (query, ctx) => {
+    await entitled(outside.name, 'editor', ctx)
+    return outsideStops(ctx, query)
+  })
+  roles.set(outside.name, 'editor')
+  tools.push(outside)
   return { tools: tools.sort((a, b) => a.name.localeCompare(b.name)),
     filterTools: ({ person }, names) => names.filter(name => !roles.has(name) || allows(workspaceRole(person), roles.get(name)!)) }
 }

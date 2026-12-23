@@ -33,5 +33,6 @@ export function overviewPage(view: View, all: All) {
   return page(view, 'Overview', 'Overview', '', `${tiles}<div class="two"><div class="stack"><section class="card"><h2>What to do next</h2>${next}</section>
 <section class="card"><div class="spread"><h2>Newest reviews</h2><a href="/app/reviews">All reviews</a></div>${reviews}</section></div>
 <div class="stack"><section class="card"><div class="spread"><h2>Listings</h2><a href="/app/listings">All listings</a></div>${listings}</section>
-<section class="card"><div class="spread"><h2>Business facts</h2><a href="/app/facts">All facts</a></div>${facts}</section></div></div>`)
+<section class="card"><div class="spread"><h2>Business facts</h2><a href="/app/facts">All facts</a></div>${facts}</section>${view.owner ? `
+<section class="card"><h2>Let an agent do it</h2><p>The agent on your own computer can do this work with a key you make here.</p><p><a href="/agents/keys">Let your own agent in</a></p></section>` : ''}</div></div>`)
 }

@@ -2,6 +2,8 @@ import type { CloudflareEmailBinding } from './modules/mail/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
+import { businessOpenProof } from './modules/owner-claim/business-open.mjs'
+import type { Trust } from './modules/agent-door/index.ts'
 import { finishOwnerClaim, firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
@@ -52,8 +54,19 @@ export interface Bindings {
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
 export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href, wording: branding.wording, logoUrl: branding.logoUrl ?? undefined } })
+/** The Business this deployment trusts, or null when it is paired with none. */
+export function businessTrust(env: Bindings): Trust | null {
+ const { RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId, RER_OWNER_CLAIM_APP_ORIGIN: appOrigin, RER_OWNER_CLAIM_PUBLIC_KEYS: keys } = env
+ if ([issuer, installationId, appOrigin, keys].every(value => value === undefined)) return null
+ if (!issuer || !installationId || !keys || appOrigin !== undefined && appOrigin !== env.AUTH_ORIGIN) throw new TypeError('Invalid owner-claim trust for the agent door')
+ const publicKeys: unknown = JSON.parse(keys)
+ if (!publicKeys || typeof publicKeys !== 'object' || Array.isArray(publicKeys) || !Object.keys(publicKeys).length) throw new TypeError('Invalid owner-claim public key ring')
+ return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: publicKeys as Trust['publicKeys'] }
+}
+
 export function operatorAuth(env: Bindings, waitUntil?: (work: Promise<unknown>) => void) {
- return createOperatorAuth({ waitUntil, db: env.DB, config: authConfig(env), mailSender: operatorMail(env), mailProofDeployment: env, clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ const trust = businessTrust(env)
+ return createOperatorAuth({ waitUntil, db: env.DB, config: authConfig(env), ...(trust ? { businessOpenProof: businessOpenProof({ db: env.DB, trust }) } : {}), mailSender: operatorMail(env), mailProofDeployment: env, clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
 async function handleAuthResponse(request: Request, original: Bindings, waitUntil?: (work: Promise<unknown>) => void): Promise<Response | null> {

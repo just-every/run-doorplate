@@ -95,9 +95,17 @@ An action that waits for approval keeps its arguments at the agent door until it
 
 Opt-outs are never deleted. The database refuses it. After you restore an archive, record every opt-out that arrived after it was made, before anything is sent.
 
+## Keys for the owner's own agent
+
+An owner makes and stops keys at `/agents/keys`. No Business account and no mail is needed. A key is shown once and only its hash is stored. It is in no archive, so after a restore the owner makes a new one. It ends on its end date, when the owner stops it, or when the access of the person who made it changes. The default policy asks a person only before payments and before steps that need their own account at a provider. Under **Agents** the owner chooses what else waits for a yes.
+
+In an installation paired with a Business, only a person who opened Doorplate from the Business, or signed in by mail or an identity provider, can decide a request, resume agents or make a key. The first claim and a session from before this version do not count for that. Open Doorplate from the Business once. Reading, Pause and Stop always work.
+
 ## Undo an update
 
 Keep the previous Worker build and its assets. Pause agents, take an archive, then restore the previous build. Never rewind the database or remove a migration.
+
+Before going back to 0.1.3, take the archive on the later version. 0.1.3 refuses to export or restore data that has migrations 0027 to 0029 (`migration_ledger:unknown`), so there is no new archive until you update again. 0.1.3 has no page for the owner's own keys and refuses every key with 401. An agent connected through a Business goes on. A request that an own key left waiting can still be approved there and then runs, so reject what you no longer want. After updating again, keys that were not stopped and have not ended work again.
 
 After going back to 0.1.0, the owner does not answer requests made on 0.1.1 or later until the update is done again. On 0.1.0, a yes after the agent's key has ended closes the request for good and nothing runs. Requests left unanswered are good again after updating.
 

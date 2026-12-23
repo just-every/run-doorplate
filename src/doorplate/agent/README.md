@@ -1,6 +1,8 @@
 # Look after listings and reviews through MCP
 
-Connect to `/mcp` on the installation. Every tool name starts with `doorplate.`. Company policy decides what you may do alone. If a call waits for approval, the answer names it. A person has 30 days to answer, or as long as company policy says, and your own key may end while it waits. To get the result, send the same call with the same `idempotency_key`, under a new key if yours has ended. Give each write its own `idempotency_key` and repeat the same key after a lost answer.
+Connect to `/mcp` on the installation. If you run on the owner's own computer, ask the owner for a key. The owner makes it at `/agents/keys`, without a Business account or mail, and gives you the command shown there. That works for a private copy too, from the same computer. With **Look only** you see only the tools that read. If you need to write, ask the owner for a **Look and work** key. No own key can erase a person. The owner does that in the app.
+
+Every tool name starts with `doorplate.`. Company policy decides what you may do alone. If a call waits for approval, the answer names it. A person has 30 days to answer, or as long as company policy says, and your own key may end while it waits. To get the result, send the same call with the same `idempotency_key`, under a new key if yours has ended. Give each write its own `idempotency_key` and repeat the same key after a lost answer.
 
 ## Start
 
@@ -21,7 +23,7 @@ Call `doorplate.workspace.read`. It returns what to do next, with the tool for e
 
 1. Read `job_tool` in `doorplate.connection.read`. If it is `connected`, finished jobs arrive and are prepared by themselves, so record only the ones that did not. If not, offer the owner its `owner_steps` once and record every finished job with `doorplate.job.record`. Ask the owner whether the job tool sends review messages itself, or did, because only one of the two may ask. For a customer it already asked, call `doorplate.job.skip` with reason `asked_for_another_job`. Leave nobody out because they may be unhappy. To correct a job, give its `ref`, `finished_on` and what changes. The rest stays.
 2. Prepare the request with `doorplate.request.prepare`. If the site forbids asking, or there is no note about it, the call is refused. Read the site's own page and save a note with `doorplate.rules.save`. If the answer holds `review_url_advice`, open the link and check that it leads straight to the site. If it holds `site_rule_advice`, nobody has read the site's page yet.
-3. Right before sending, call `doorplate.request.read`. Send only if `may_send` is true. Send the words unchanged with whatever sends the company's mail, or have the owner give them to the customer. Doorplate sends nothing.
+3. Right before sending, call `doorplate.request.read`. Send only if `may_send` is true. If the answer holds `stop_link_advice`, you are on a private copy whose links open only on its own computer, so do not send to a real customer from it. Send the words unchanged with whatever sends the company's mail, or have the owner give them to the customer. Doorplate sends nothing.
 4. Record the outcome with `doorplate.request.record` and its proof, such as the message id. Until it has left or the customer has it, record nothing.
 5. After five days `doorplate.request.list` shows which jobs may get a follow-up. It is allowed, not required, so leave it if the owner wants none. Look for new reviews first and match them to jobs with `doorplate.review.match`.
 6. When someone wants no more messages, call `doorplate.optout.record` at once, with the time they said it. Use `job_id` for a customer without email or phone. It is final.
