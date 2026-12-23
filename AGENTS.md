@@ -36,6 +36,7 @@ Use the [archive and restore procedure](OPERATIONS.md) with the latest journal a
 `compare.ts`, `corrections.ts`, `requests.ts`, `people.ts`, `reviews.ts`, `replies.ts`, `numbers.ts`. `commands.ts` names
 every command once. The agent door (`agent/`) and the pages (`app/`) call the same commands with the same schemas, so
 change a rule in the command and never in one of its callers. `connections.ts` is the seam for a provider.
+`stops/` records who said stop, hands it on to the company's other tools and takes theirs.
 `job-tool.ts` takes the signed calls of the job tool and `job-events.ts` decides what each one means. `first-run.ts` puts
 what `rer setup --answers` was told into the facts.
 
@@ -46,7 +47,9 @@ Keep these true in every change:
 - The rules in `rules.ts` have no setting. Do not add one.
 - An opt-out has no way back, and a new record does not get around it.
 - `reply.approve` belongs to a signed-in person. It is not an agent tool.
-- Tools that write return no contact details. Only `doorplate.request.read` gives them.
+- Tools that write return no contact details. Only `doorplate.request.read` gives them, and `doorplate.stops.read` and
+  `doorplate.stops.take` give the address of who said stop.
+- `stops/company-stops.ts` is the same file in every tool of a company. Do not change it here alone.
 
 After you change a tool, run `WRITE_SURFACE=1 node --experimental-strip-types --test tests/agent.test.mjs` to write
 `agent-surface.json`. After you change `CONTRACT.md`, run `node src/base/contract-docs.mjs write`. Then play a month with

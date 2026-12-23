@@ -2,7 +2,7 @@ An agent reaches Doorplate through its MCP address, `/mcp` on your installation.
 
 ## What the agent does
 
-It reads what needs doing with `doorplate.workspace.read`. It opens your public pages with its own browser, or asks you to paste them, and records what they say with a copy. It compares them with your facts and tells you the exact correction. It records finished jobs, prepares requests, collects reviews and drafts answers.
+It reads what needs doing with `doorplate.workspace.read`. It opens your public pages with its own browser, or asks you to paste them, and records what they say with a copy. It compares them with your facts and tells you the exact correction. It records finished jobs, prepares requests, collects reviews and drafts answers. If you use other Run Edit Run tools that write to people, it carries between them who said stop, unless your mail relay does. For that its key needs `stops:read` and `stops:write`.
 
 ## What stays with a person
 

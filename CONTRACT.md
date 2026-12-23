@@ -85,7 +85,7 @@ The primary journey: The company's agent records the confirmed facts, reads each
 
 #### ASK-002 — An opt-out is final
 
-**Requirement.** A customer can stop messages from the link in the message or by telling anyone at the company. No tool, setting or new record undoes it. It holds for every address and number that jobs connect with the person. Erasing a person removes their contact details, their reviews, their part of saved copies and calls about them that wait for approval. It leaves a one-way mark, so they are never asked again.
+**Requirement.** A customer can stop messages from the link in the message or by telling anyone at the company. No tool, setting or new record undoes it. It holds for every address and number that jobs connect with the person. Erasing a person removes their contact details, their reviews, their part of saved copies and calls about them that wait for approval. It leaves a one-way mark, so they are never asked again. Who told another tool of the company to stop gets no request either, and who tells Doorplate to stop is handed on to the other tools, through the company's mail relay where it has one. The link in a message first asks only about messages like it. That answer stays in Doorplate. Who chooses no letters at all is handed on.
 
 **Acceptance.**
 
@@ -93,6 +93,9 @@ The primary journey: The company's agent records the confirmed facts, reads each
 2. Erase the person and record a new job with the same address. Asking is still refused.
 3. Erase a person who wrote a review. Reading the page again brings neither the name nor the words back. Reviews on no job that may be theirs are named, not erased.
 4. A customer without email or phone says stop. Their job is not asked.
+5. Give Doorplate a stop said to another tool while a request to that person is prepared or waits for approval. It is not handed out, and the reason says where and when they said stop. The same stop again changes nothing, and a thousand people it has never seen are taken at once.
+6. Read who said stop since a mark. Everybody Doorplate learned of since then is there, also with an earlier day. A stop kept only for a phone number is counted, not listed.
+7. With a mail relay, a request is read as ready only after the relay said that the person did not stop. While the relay does not answer, it is not.
 
 #### ASK-003 — Finished jobs arrive by themselves
 
@@ -205,7 +208,7 @@ No field outcomes are claimed. Every example uses invented companies.
 |---|---|---|---|
 | Facts | Keep one confirmed record of your business facts. | FACT-001 | `src/doorplate/facts.ts` |
 | Listings | See where each listing is wrong, costliest first, with the exact correction. | LIST-001, LIST-002 | `src/doorplate/listings.ts`, `src/doorplate/compare.ts` |
-| Requests | Ask every customer once, in the same honest words, with an opt-out that is final. | RULE-001, ASK-001, ASK-002, ASK-003 | `src/doorplate/requests.ts`, `src/doorplate/people.ts`, `src/doorplate/job-events.ts` |
+| Requests | Ask every customer once, in the same honest words, with an opt-out that is final. | RULE-001, ASK-001, ASK-002, ASK-003 | `src/doorplate/requests.ts`, `src/doorplate/people.ts`, `src/doorplate/stops/index.ts`, `src/doorplate/job-events.ts` |
 | Reviews | Collect each review once and answer it with your approval. | REVIEW-001, REPLY-001 | `src/doorplate/reviews.ts`, `src/doorplate/replies.ts` |
 | Numbers | See rating, number, answer time and enquiries by site and month. | NUM-001 | `src/doorplate/numbers.ts` |
 
