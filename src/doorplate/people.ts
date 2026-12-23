@@ -38,13 +38,15 @@ export async function optedOut(ctx: Pick<Context, 'db'>, job: Marks & { id: stri
 }
 
 interface Linked extends Marks { id: string; ref: string; name: string | null; email: string | null; phone: string | null }
-/** Every job, address and number that jobs connect with the ones given, however many steps apart. */
+/** Every job, address and number that jobs, or the job tool's own id of the customer, connect with the ones given, however many steps apart. */
 async function linked(ctx: Context, given: Person) {
   const known = new Set([given.email_mark, given.phone_mark].filter(value => value !== null))
   let jobs: Linked[] = []
   for (;;) {
     const { results } = await ctx.db.prepare(`SELECT id, ref, name, email, phone, email_mark, phone_mark FROM doorplate_jobs
-      WHERE id=?1 OR email_mark IN (SELECT value FROM json_each(?2)) OR phone_mark IN (SELECT value FROM json_each(?2)) ORDER BY recorded_at`).bind(given.job_id, JSON.stringify([...known])).all<Linked>()
+      WHERE id=?1 OR email_mark IN (SELECT value FROM json_each(?2)) OR phone_mark IN (SELECT value FROM json_each(?2))
+        OR id IN (SELECT other.job_id FROM doorplate_job_events own JOIN doorplate_job_events other ON other.customer=own.customer WHERE own.job_id=?1 OR own.job_id IN (SELECT value FROM json_each(?3)))
+      ORDER BY recorded_at`).bind(given.job_id, JSON.stringify([...known]), JSON.stringify(jobs.map(job => job.id))).all<Linked>()
     const before = known.size
     for (const job of results) for (const value of [job.email_mark, job.phone_mark]) if (value) known.add(value)
     if (results.length === jobs.length && known.size === before) break

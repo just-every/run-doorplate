@@ -172,6 +172,13 @@ test('the job tool gets nobody asked who said no, was erased, was left out by a 
       changed('5', 'cy-1', { doNotContact: true }, { email: 'cy@example.invalid' }), finished('6', 'C', 'cy')])
     assert.deepEqual(await states(), { A: 'opted_out', B1: 'opted_out', B2: 'opted_out', C: 'opted_out' })
   })
+  await story('a no written down here reaches the customer\'s jobs under another address', async ({ send, states, write }) => {
+    await all(send, [finished('1', 'A', 'kay'), finished('2', 'B', 'kay', {}, { email: 'kay.new@example.invalid', occurredAt: day(3) }), finished('3', 'C', 'lee')])
+    assert.deepEqual(await states(), { A: 'to_send', B: 'to_send', C: 'to_send' })
+    await write('optout.record', { email: 'kay@example.invalid', said_at: day(0), evidence: 'By mail.' })
+    await all(send, [finished('4', 'D', 'kay', {}, { email: 'kay.work@example.invalid' })])
+    assert.deepEqual(await states(), { A: 'opted_out', B: 'opted_out', C: 'to_send', D: 'opted_out' })
+  })
   await story('an erased person does not come back with name and contact', async ({ send, states, write, sql }) => {
     await all(send, [finished('1', 'A', 'dee')])
     await write('person.erase', { email: 'dee@example.invalid' })
