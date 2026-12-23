@@ -69,9 +69,10 @@ rer import --input /private/path/installation.rer --yes
 
 When restoring an earlier archive, supply the latest trusted archive from the same installation
 with `--journal /private/path/latest.rer`. Erasure and expiry advance the portability epoch.
-If the journal refuses the earlier snapshot, restore the newest clean archive. Never bypass the
-refusal by dropping the journal. Archive files can hold contact information and mode 0600 does
-not provide encryption. Protect backups and the latest journal in encrypted independent storage.
+An earlier archive is restored this way only if since then nobody said stop, nobody was erased, no contact
+details expired and no approved answer was replaced. Otherwise Doorplate refuses before it writes anything.
+Then restore the latest archive alone, without `--journal`. Never restore the earlier one alone to get
+past the refusal. Archive files can hold contact information and mode 0600 does not provide encryption. Protect backups and the latest journal in encrypted independent storage.
 Scheduling, off-host storage and disaster recovery remain duties of the installation operator.
 
 Keep a private source reference and configuration backup. Stop writes before taking a database snapshot. Preserve all applied migration names and bytes. Restore to an empty target, validate owner access and revocations, then compare facts, listings, requests, reviews and opt-outs. Keep requests unsent until the comparison succeeds, because an older archive may lack a newer opt-out.
