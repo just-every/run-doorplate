@@ -239,12 +239,9 @@ export async function readRequest(ctx: Context, input: Input) {
   if (!reason && !company) reason = 'The company name is not on record, so the text has no sender. Save the name with doorplate.fact.save.'
   if (!reason) try { refuseSite(await siteNote(ctx, listing.site, listing.site_name), zone) } catch (error) { reason = (error as Error).message }
   if (!reason && job.email) {
-    // Somebody may have told another tool of the company in the meantime. A relay that cannot say so may not be passed over.
+    // Somebody may have told another tool of the company in the meantime. A relay that cannot say so, for whatever reason, holds the letter.
     const problem = await askRelay(ctx, job.email)
-    if (problem && problem !== 'absent') stopped = new Invalid(problem === 'key'
-      ? 'The company\'s mail relay does not accept the key of this installation, so nobody can tell whether this person said stop to another tool. Ask the owner to reconnect the mail, then read the request again.'
-      : 'The company\'s mail relay does not answer just now, so nobody can tell whether this person said stop to another tool. Read the request again in a few minutes.', 'conflict')
-    else stopped = await refusal(ctx, job)
+    stopped = problem ? new Invalid(problem, 'conflict') : await refusal(ctx, job)
     reason = stopped?.message ?? null
   }
   const stop = `${ctx.origin}/stop/${request.stop_token}`
