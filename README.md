@@ -26,7 +26,7 @@ The agent on your own computer, such as Claude Code or Codex, can work in Doorpl
 
 The same page shows each key and when it was last used, and stops it at once. **Pause** under **Agents** holds every agent. Nobody but the owner can make a key, so an agent asks the owner for one.
 
-Under **Agents** you also choose what waits for your yes. For customer contacts choose **Ask first** at **Reads or transfers sensitive information**. A waiting request names the job, not the customer, so ask the agent whom it means before you approve.
+Under **Agents** you also choose what waits for your yes. Until you set **Ask first** there, an agent with a **Look and work** key acts without asking you. One thing always needs a person: approving an answer to a review. For customer contacts choose **Ask first** at **Reads or transfers sensitive information**. A waiting request names the job, not the customer, so ask the agent whom it means before you approve.
 
 The agent begins with the tool `doorplate.workspace.read`, which names what to do next. Try a private copy with invented customers. Its links open only on its own computer, so a real customer could not use the link that stops the messages.
 

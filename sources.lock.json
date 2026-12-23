@@ -80,7 +80,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e5ce172fe6c7950f7c7b1cdcd21375c5c0563ff25d6025cc55c84499b7513f7b",
+      "sha256": "16122c228c52b2fe9f2a90b1d2a9ccad55ba5614995f68c9c974035577308fff",
       "executable": false
     },
     "CONTRACT.md": {
@@ -276,11 +276,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "bb51560e9df99587123b363dddfc8852708f5ec64648592d114ebd528a4b8cdb",
+      "sha256": "2a60c5a67582789d17e5e0b16a344697167cd7b1e0ba8e327ae13a665a53f852",
       "executable": false
     },
     "package.json": {
-      "sha256": "db70f5cb3e129d1af1b9da0425a40c4f33b52d0ad14380bdbbbb5846b68a87bc",
+      "sha256": "240b7162cd4b7605c4e4050b8144be610e4cce52cf0e88b69f99d7cb69b2b73b",
       "executable": false
     },
     "packaging.json": {
@@ -336,11 +336,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "2e123d72c200d6a391600914005d03644fef8b39a54a60046833024f623b53a8",
+      "sha256": "7ab538840d7641a7a5635be0eee43980fac83041ed15a4a83c44805613023cc0",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6df94757b99f701deccebd16d1c9b019363ef749e1d7c160d54c96b564c48560",
+      "sha256": "33fa7168c5533f3feccc224222a0c6f0830805197bf5036510cb039b4bd3a021",
       "executable": false
     },
     "rer-project.json": {
@@ -520,7 +520,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "28d375617b2f35686761352b8ed17f44148626720a8e2b453defde110ab9c8b6",
+      "sha256": "bd31f8f5a9a82df2f848d5145764c50de5b68e83b7fbc4f0051fa1e77119504e",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -736,7 +736,7 @@
       "executable": false
     },
     "src/doorplate/app/index.ts": {
-      "sha256": "25908342210a146367543ecd740d443d481554c21625b05496a6a53f8dd79d39",
+      "sha256": "547560591f737ab8d98cf68579bd2eb6c121d75e7be451338ca93faba21303ec",
       "executable": false
     },
     "src/doorplate/app/job-tool.ts": {
@@ -752,7 +752,7 @@
       "executable": false
     },
     "src/doorplate/app/overview.ts": {
-      "sha256": "dae4d042f4001d798bc036f132801d8126f7ca73183cff65117a8cde84ddce6e",
+      "sha256": "e08ab7d63e02d5cb80529df42acdb32dbc96af138f1934c308087a7cf72f9d9d",
       "executable": false
     },
     "src/doorplate/app/requests.ts": {
@@ -764,7 +764,7 @@
       "executable": false
     },
     "src/doorplate/app/shell.ts": {
-      "sha256": "385d2dfb00e965afbb701ff94c4264e64d58d5140b94c31c819aa127713acd24",
+      "sha256": "403654a640d9d1b958a7b5a10dc1c2cacf952958dfe45d3df49f0cffa0b29a2d",
       "executable": false
     },
     "src/doorplate/app/stop.ts": {
@@ -772,7 +772,7 @@
       "executable": false
     },
     "src/doorplate/app/style.ts": {
-      "sha256": "8ab2b3899e3972caf64b605bf12cb64c269b1ae92d25f8e1ccdc599c455a80a6",
+      "sha256": "6a8ede8910be6185546dbf67704bf699fb1bc1a8051d88ea0e51dd1d316b45e3",
       "executable": false
     },
     "src/doorplate/commands.ts": {
@@ -800,7 +800,7 @@
       "executable": false
     },
     "src/doorplate/held.ts": {
-      "sha256": "fb438dce89c70fe1bd854ab25aa8ad1ca82e69dd3878369832bc66570ab0777b",
+      "sha256": "cf101d79c6aed34a991d9996a4eaba6c58a702eeeec50cee9ba4a50dc3562c3c",
       "executable": false
     },
     "src/doorplate/http.ts": {
@@ -844,7 +844,7 @@
       "executable": false
     },
     "src/doorplate/overview.ts": {
-      "sha256": "54b4c1e5a79eec66a561d191426dfa0bbc258f3192e182c5269aec72c7d43ae2",
+      "sha256": "419f302678200d43e54240128f964ceed3b372fc1d9b0f146808732a3f9ec05f",
       "executable": false
     },
     "src/doorplate/people.ts": {
@@ -2428,11 +2428,11 @@
       "executable": false
     },
     "tests/open.mjs": {
-      "sha256": "77b44a96faf79e99737c5880fda067ba2abc865779e51d668c97a879dd498185",
+      "sha256": "e39e5aa9dfa3726e49bf95fa752470d0f67aeeee56bc061b86de44fc806aba8a",
       "executable": false
     },
     "tests/own-keys.test.mjs": {
-      "sha256": "3511a32b87158b246aa964515a11d642ed71420f12a24b15e19a5ab7b4121e39",
+      "sha256": "9ab58d0beb387fbaeafbcfe44e4197070aded69a3fdc7b53ebb13c54157c953f",
       "executable": false
     },
     "tests/play-month.mjs": {

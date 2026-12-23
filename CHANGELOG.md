@@ -1,5 +1,27 @@
 # Doorplate changelog
 
+## 0.1.4 — 2026-12-23
+
+The agent on your own computer can now work in Doorplate with a key you make in the browser. You need no Business account and no mail.
+
+What changes for you:
+
+- Open **Agents**, then **Let your own agent in**, at `/agents/keys`. Make a key and run the command shown with it on the computer where your agent runs. This also works in a private copy.
+- A **Look only** key reads everything, also the names and contacts of customers, and changes nothing.
+- A **Look and work** key also records facts, listings, jobs, opt-outs, reviews and numbers, prepares requests and drafts answers. It cannot erase a person.
+- A **Look and work** key acts without asking you until you set **Ask first** at `/agents`. One thing always needs a person: approving an answer to a review. In a Doorplate paired with a Business, the Business sets what waits for a yes.
+- You see each key with its last use. Stop ends one key at once, and what it asked for no longer runs. Pause holds every agent.
+- The overview speaks to you as the owner, and a request from your agent that waits for your yes comes first. Before, it told the owner to ask the owner and did not mention the request.
+- On a phone the menu shows every page. Before, it ran off the screen before **Agents**.
+- `doorplate.outside.list` tells an agent which customers used the link that stops the messages, by id and time only.
+- In a private copy Doorplate says that a customer could not open the stop link, so nobody sends a real request from there. Where a request may not be sent, its instructions now say so too.
+
+Updating: three database migrations, `0027_business_open.sql`, `0028_agent_standing_approvals.sql` and `0029_outside_stops.sql`. They add two empty tables with their indexes and triggers and one index on opt-outs, and change no record. Apply them before the new Worker serves. In a Doorplate paired with a Business, each person who answers requests, resumes agents or makes keys opens Doorplate from the Business once, or signs in again by mail or an identity provider. Without a Business nobody has to sign in again. Waiting requests, people, roles and agents connected through a Business stay.
+
+Undoing to 0.1.3: make an export on 0.1.4 before you go back. 0.1.3 refuses to export or restore data that has the new migrations. No migration is undone. 0.1.3 has no page for your own keys and refuses them, and an agent connected through a Business goes on. A request that such a key left waiting can still be approved there and then runs, so reject what you no longer want. After updating again, keys that you did not stop and that have not ended work again.
+
+Known money faults: none is known. Doorplate moves no money, and its changelog and docs name none.
+
 ## 0.1.3 — 2026-12-23
 
 Finished jobs now reach Doorplate by themselves from the tool that holds them, and your agent can tell you every week what came.
