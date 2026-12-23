@@ -64,7 +64,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "c354776dd4db14ecd3e4264166c567542627ace497799d787b9d52c89a628b43",
+      "sha256": "2ed262c24759ac523e767580b3d83575a732b72f5c2b68bc102020bd7ad2966f",
       "executable": false
     },
     "AGENTS.md": {
@@ -828,7 +828,7 @@
       "executable": false
     },
     "src/doorplate/overview.ts": {
-      "sha256": "7ee6793741add89224b352a6225c4be9ec64cbc9a1feceeb4bbbd7eff272997c",
+      "sha256": "54b4c1e5a79eec66a561d191426dfa0bbc258f3192e182c5269aec72c7d43ae2",
       "executable": false
     },
     "src/doorplate/people.ts": {
@@ -2287,16 +2287,20 @@
       "sha256": "e93bcc855b5a601dd40ff92772065b579c96e005047155ff113059ef0507c544",
       "executable": false
     },
+    "tests/agent-one-day.mjs": {
+      "sha256": "87aef6042eca6ea536663cb584fa450d6a4297a363139fd9f907d004842ef28d",
+      "executable": false
+    },
     "tests/agent-signing.mjs": {
       "sha256": "e438692b86616cc73baab75e8b7390590d5124774419efbd0c10248749a0800d",
       "executable": false
     },
     "tests/agent.test.mjs": {
-      "sha256": "8033367f62735059172e9979dbcb6e919b0297036002c94db329ed5bd655165f",
+      "sha256": "952249ea0e62a39fd5ca8b371975a6a553152d88a46dca899f20d7489fca577f",
       "executable": false
     },
     "tests/doorplate.test.mjs": {
-      "sha256": "1e138b5f682ad5d2d367319330f5f2898cee6b7c086a34b2e7555f54adaa4c61",
+      "sha256": "17b87b02066b58368c9b499b4eff372fa4d31dd54056ebeca25e66d3b3a908d3",
       "executable": false
     },
     "tests/hosted-worker.mjs": {
