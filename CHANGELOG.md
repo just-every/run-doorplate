@@ -1,5 +1,30 @@
 # Doorplate changelog
 
+## 0.1.5 — 2026-12-23
+
+A customer who tells any of your Run Edit Run tools to stop now gets no review request from Doorplate, and your other tools hear of a customer who tells Doorplate.
+
+What changes for you:
+
+- The page behind the link in a request has a second button, **Stop all letters**. The first, **Stop the messages**, is about reviews only and stays in Doorplate. A no that you, your agent or your job tool record stops all letters.
+- If your mail goes through your company's mail relay, stops travel by themselves. Doorplate asks the relay before a request is ready to send. While the relay cannot say whether somebody stopped, the request is held back and says why.
+- Without a relay your agent carries the stops, at least once a day, with `doorplate.stops.read` and `doorplate.stops.take`. The other tools need a version that has these two calls as well.
+- **Requests** shows for each job which button the customer used and when. `doorplate.request.list` and `doorplate.outside.list` tell your agent the same.
+- A **Look only** key can read who said stop. A **Look and work** key can also take the stops of other tools. Keys made before 0.1.5 keep what they could do, so make a new key for this.
+- Only a signed-in person confirms a fact now, with one click under **Facts**. If an agent says that you confirmed something, the page shows it and asks you.
+- The **Listings** page tells you to confirm a fact yourself. Before, it told the owner to ask the owner.
+- Where mail reaches you, making a key asks for a fresh sign-in by mailed link, or an Open from the Business, within the last ten minutes.
+- In a Doorplate paired with a Business you can turn off imports of review files by agents, under **Records coming in** on **Agents**. Once the link to the Business has ended they stay off until you turn them on.
+- Recording a stop, or erasing a person, now says when Doorplate cannot hand the stop on, so that you or your agent take it to your other tools.
+- With `--journal`, an earlier backup is restored only if nobody said stop, was erased or had their contact details removed since, and no yes to an answer was taken back. Otherwise Doorplate refuses before it writes anything and names the backup to restore alone.
+- A refused call always brings its reason. Before, the connection could break instead.
+
+Updating: no database migration. Nobody has to sign in again. Every call accepted on 0.1.4 stays accepted, and waiting requests, people, roles and keys stay. Facts that an agent recorded as confirmed by you ask you once more. Everything you confirmed in the app stays confirmed.
+
+Undoing to 0.1.4: restore the previous build. No migration is undone, and every stop holds there too. 0.1.4 neither hands stops on nor hears of them. Until you have updated again, ask your other tools who said stop before you send a request, and record each stop by hand under **Requests**. A fact that only an agent called confirmed shows as confirmed again there. Keys made on 0.1.5 go on.
+
+Known money faults: none is known. Doorplate moves no money, and its changelog and docs name none.
+
 ## 0.1.4 — 2026-12-23
 
 The agent on your own computer can now work in Doorplate with a key you make in the browser. You need no Business account and no mail.
