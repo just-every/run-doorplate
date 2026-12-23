@@ -54,11 +54,22 @@ async function people(ctx: Context, stops: Array<Omit<Said, 'who'> & { email: st
   return Promise.all(stops.map(async stop => ({ ...stop, who: { job_id: null, email_mark: await emailMark(key, stop.email), phone_mark: null } })))
 }
 
-/** Ask the relay right before a letter to this address goes out, and keep what it says. Without a relay nothing is asked. */
-export async function askRelay(ctx: Context, email: string): Promise<RelayProblem['problem'] | null> {
-  const spelled = stopAddress(email), answer = spelled && await ctx.relay?.ask([spelled])
-  if (!answer) return null
-  if ('problem' in answer) return answer.problem
+/** Why the relay did not say whether a person stopped. While it cannot, no letter to them may leave. */
+const unsaid: Record<RelayProblem['problem'] | 'address', string> = {
+  unreachable: 'The company\'s mail relay does not answer just now, so nobody can tell whether this person said stop to another tool. Read the request again in a few minutes.',
+  wait: 'The company\'s mail relay is too busy just now, so nobody can tell whether this person said stop to another tool. Read the request again in a few minutes.',
+  key: 'The company\'s mail relay does not accept the key of this installation, so nobody can tell whether this person said stop to another tool. Ask the owner to reconnect the mail, then read the request again.',
+  absent: 'The company\'s mail relay gives no answer at the address this installation has for it, so nobody can tell whether this person said stop to another tool. Ask the owner to check the mail settings, then read the request again.',
+  address: 'The email on this job is not one address, so nobody can tell whether this person said stop to another tool. Correct it with doorplate.job.record, then read the request again.',
+}
+
+/** Ask the relay right before a letter to this address goes out, and keep what it says. Returns why it could not be asked. Without a relay nothing is asked. */
+export async function askRelay(ctx: Context, email: string): Promise<string | null> {
+  if (!ctx.relay) return null
+  const spelled = stopAddress(email)
+  if (!spelled) return unsaid.address
+  const answer = await ctx.relay.ask([spelled])
+  if ('problem' in answer) return unsaid[answer.problem]
   const stops = [...answer.stopped].filter(([stopped]) => stopped === spelled)
     .map(([email, at]) => ({ email, at: stopTime(at, Date.parse(ctx.now)) ?? ctx.now, text: ways.relay, said_to: ways.relay, told: 'relay' as const }))
   if (stops.length) await optOut({ ...ctx, agentWrite: undefined, actor: 'Mail relay' }, await people(ctx, stops))
