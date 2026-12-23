@@ -1,5 +1,6 @@
-import type { ClassAndFacts } from '../../modules/agent-door/index.ts'
+import type { ClassAndFacts, JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import type { CommandName } from '../commands.ts'
+import { STOP_CALLS, STOP_SCOPES } from '../stops/company-stops.ts'
 
 export type Role = 'editor' | 'owner'
 type Area = 'workspace' | 'rules' | 'facts' | 'listings' | 'requests' | 'people' | 'reviews' | 'numbers'
@@ -8,7 +9,10 @@ const standard: ClassAndFacts = { class: 'standard', facts: { measure: 1 } }
 const sensitive = (kind: string): ClassAndFacts => ({ class: 'sensitive', facts: { measure: 1, kind } })
 const destructive: ClassAndFacts = { class: 'destructive', facts: { measure: 1 } }
 
-interface Entry { title: string; area: Area; reads?: true; role?: Role; classes: ClassAndFacts[]; clauses: string[]; description: string }
+/** Every tool of the company has these two calls in the same words and under the same scopes. */
+const told = ({ title, description, output }: { title: string; description: string; output: object }) => ({ title, description, output: output as JsonSchemaObject })
+
+interface Entry { title: string; area: Area; scope?: string; output?: JsonSchemaObject; reads?: true; role?: Role; classes: ClassAndFacts[]; clauses: string[]; description: string }
 
 export const catalogue: Record<CommandName, Entry> = {
   'workspace.read': { title: 'See what needs doing', area: 'workspace', reads: true, classes: [standard], clauses: ['DOORPLATE-AGENT-001'],
@@ -45,6 +49,8 @@ export const catalogue: Record<CommandName, Entry> = {
     description: 'Record that a request was sent, handed over or not sent, with when, by whom and the proof. Prepared never counts as sent.' },
   'optout.record': { title: 'Record an opt-out', area: 'people', classes: [standard, sensitive('customer contact')], clauses: ['ASK-002'],
     description: 'A customer said they want no more messages. Final for this person on every job. No tool undoes it.' },
+  'stops.read': { ...told(STOP_CALLS.read), area: 'people', scope: STOP_SCOPES.read, reads: true, classes: [standard], clauses: ['ASK-002'] },
+  'stops.take': { ...told(STOP_CALLS.take), area: 'people', scope: STOP_SCOPES.take, classes: [standard], clauses: ['ASK-002'] },
   'person.erase': { title: 'Erase a person', area: 'people', role: 'owner', classes: [destructive, sensitive('customer contact')], clauses: ['ASK-002'],
     description: 'Remove a person\'s name, contact, reviews, what was done for them, their part of every saved copy and calls about them that wait for approval. Name them by contact, job, request or review. Keeps a one-way mark so they are never asked again. The answer names reviews that may be theirs too. Cannot be undone.' },
   'review.record': { title: 'Record reviews from a page', area: 'reviews', classes: [standard], clauses: ['REVIEW-001'],

@@ -41,6 +41,8 @@ const journey = [
   ['request.list', {}, ['standard']],
   ['request.record', { request_id: from('request.prepare', '/request_id'), outcome: 'not_sent', at: from('request.read', '/prepared_at'), by: 'Agent', evidence: 'No mail system in this trial.' }, ['standard']],
   ['optout.record', { email: 'someone@example.invalid', said_at: '2026-03-06T09:00:00Z', evidence: 'Said so on the phone.' }, ['standard', 'sensitive']],
+  ['stops.read', {}, ['standard']],
+  ['stops.take', { stops: [{ email: 'elsewhere@example.invalid', at: '2026-03-06', said_to: 'Newsletter, the link in a letter' }], since: from('stops.read', '/mark') }, ['standard']],
   ['review.record', { listing_id: from('listing.save', '/listing/id'), read_at: '2026-03-07T09:00:00Z', read_by: 'Agent', copy, reviews: [{ reviewer: 'Mara L.', rating: 5, text: 'On time, tidy and clear about the cracked pot.', posted_at: '2026-03-06' },
     { reviewer: 'Jon P.', rating: 2, text: 'Nobody came on Tuesday.', posted_at: '2026-03-05' }] }, ['standard']],
   ['review.import', { listing_id: from('listing.save', '/listing/id'), format: 'csv', data: 'reviewer,rating,text,date\nMara L.,5,"On time, tidy and clear about the cracked pot.",2026-03-06\nTess W.,4,Good job.,2026-03-01\n', source: 'Owner\'s export', exported_at: '2026-03-07T10:00:00Z' }, ['standard']],
@@ -65,7 +67,7 @@ test('roles, scopes, Pause, policy, approval and Stop hold for every call', asyn
   const { adopt, tool, call, send, cookie, open, sql } = await installation(t)
   await adopt(autonomousPolicy())
   const { tools } = await call('tools/list')
-  assert.equal(tools.length, 29)
+  assert.equal(tools.length, 31)
   const editor = installEditor(sql)
   const facts = { name: 'Ashby Chimney Sweeps', source: 'Owner', idempotency_key: 'facts' }
   assert.equal((await tool('fact.save', facts, { scope: 'doorplate:facts:read' })).status, 403)

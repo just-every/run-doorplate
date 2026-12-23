@@ -1,6 +1,6 @@
 import type { OutsideEvent } from '../modules/agent-door/index.ts'
 import { type Context } from './model.ts'
-import { usedLink } from './people.ts'
+import { linkUsed } from './stops/note.ts'
 
 /**
  * What customers did in Doorplate themselves: they used the stop link in a message. It is honoured at once, so
@@ -12,7 +12,7 @@ export async function outsideStops(ctx: Pick<Context, 'db'>, { since, limit }: {
   const { results } = await ctx.db.prepare(`SELECT o.recorded_at AS at, min((SELECT q.id FROM doorplate_jobs j JOIN doorplate_requests q ON q.job_id=j.id
       WHERE j.email_mark=o.mark OR j.phone_mark=o.mark OR j.id=substr(o.mark,5) ORDER BY q.id LIMIT 1)) AS request_id
     FROM doorplate_optouts o WHERE o.recorded_at>=? AND o.said_at=o.recorded_at AND o.reason='opted_out' AND o.evidence=?
-    GROUP BY o.recorded_at HAVING request_id IS NOT NULL ORDER BY o.recorded_at LIMIT ?`).bind(since, usedLink, limit).all<{ at: string; request_id: string }>()
+    GROUP BY o.recorded_at HAVING request_id IS NOT NULL ORDER BY o.recorded_at LIMIT ?`).bind(since, linkUsed, limit).all<{ at: string; request_id: string }>()
   return results.map(({ at, request_id }) => ({ id: `stop:${request_id}`, kind: 'asked_to_stop', at, waits: false,
     open: { tool: 'doorplate.request.read', args: { request_id } } }))
 }

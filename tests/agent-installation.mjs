@@ -143,7 +143,7 @@ async function installation(t, file) {
     Object.assign(context, { revision: envelope.payload.revision, seq: envelope.payload.seq })
   }
   const call = async (method, params, overrides) => {
-    const scope = 'doorplate:workspace:read doorplate:rules:read doorplate:rules:write doorplate:facts:read doorplate:facts:write doorplate:listings:read doorplate:listings:write doorplate:requests:read doorplate:requests:write doorplate:people:write doorplate:people:manage doorplate:reviews:read doorplate:reviews:write doorplate:numbers:read doorplate:numbers:write events:read'
+    const scope = 'doorplate:workspace:read doorplate:rules:read doorplate:rules:write doorplate:facts:read doorplate:facts:write doorplate:listings:read doorplate:listings:write doorplate:requests:read doorplate:requests:write doorplate:people:write doorplate:people:manage doorplate:reviews:read doorplate:reviews:write doorplate:numbers:read doorplate:numbers:write events:read stops:read stops:write'
     const bearer = await accessToken(context, { scope, ...overrides })
     const response = await send('/mcp', { jsonrpc: '2.0', id: 1, method, params }, { authorization: 'Bearer ' + bearer })
     const payload = await response.json()

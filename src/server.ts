@@ -1,6 +1,6 @@
 import { storageReady } from './doorplate/readiness.ts'
 import { expireContacts } from './doorplate/people.ts'
-import { doorplate } from './doorplate/http'
+import { doorplate, tellStops } from './doorplate/http'
 import { withDemo } from './modules/demo/index.mjs'
 import { withFirstRun } from '@runeditrun/rer/modules/first-run'
 import { applyAnswers, type Answers } from './doorplate/first-run.ts'
@@ -36,6 +36,7 @@ const answers: Answers = firstRun
 const worker = {
   async scheduled(_event, env) {
     await expireContacts({ db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' })
+    await tellStops(runtimeBindings(env))
   },
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
@@ -49,7 +50,10 @@ const worker = {
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity, undefined, request => operatorAuth(runtimeBindings(env)).getSession(request))
     if (lobby) return lobby
     const product = await doorplate(request, runtimeBindings(env))
-    if (product) return product
+    if (product) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') execution.waitUntil(tellStops(runtimeBindings(env)))
+      return product
+    }
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },
 } satisfies ExportedHandler<Bindings>

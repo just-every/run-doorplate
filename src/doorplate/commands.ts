@@ -11,6 +11,7 @@ import { draftReply, recordLive } from './replies.ts'
 import { readNumbers, recordEnquiries } from './numbers.ts'
 import { readConnections } from './connections.ts'
 import { readWorkspace } from './overview.ts'
+import { readHeard, takeStops } from './stops/index.ts'
 
 /** The app and the agent door run the same commands. Approving a reply is not among them: only a person does that. */
 export const commands = {
@@ -31,6 +32,8 @@ export const commands = {
   'request.read': readRequest,
   'request.record': recordRequest,
   'optout.record': recordOptout,
+  'stops.read': readHeard,
+  'stops.take': takeStops,
   'person.erase': erasePerson,
   'review.record': recordReviews,
   'review.import': importReviews,

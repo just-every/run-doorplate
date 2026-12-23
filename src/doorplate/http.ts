@@ -9,13 +9,21 @@ import { stopPage } from './app/stop.ts'
 import { jobEvents } from './job-events.ts'
 import { jobToolPath } from './job-tool.ts'
 import { Invalid } from './model.ts'
+import { relayStops } from './stops/company-stops.ts'
+import { tellRelay } from './stops/index.ts'
+
+/** Tell the company's mail relay who said stop, where this installation sends through it. Runs after every change and every hour. */
+export async function tellStops(env: Bindings) {
+  const relay = relayStops(env)
+  if (relay) await tellRelay({ db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'Mail relay', relay }, `${env.MAIL_RELAY_URL} ${env.MAIL_API_KEY}`)
+}
 
 export async function doorplate(request: Request, env: Bindings) {
   const { pathname } = new URL(request.url)
   const business = () => createBusinessSettings({ db: env.DB, trust: env.RER_BUSINESS_TRUST,
     business: { settings: 1, values: ['display_name'], team: { roles: { admin: 'member', member: 'member' } } }, team: operatorAuth(env).businessTeam })
   const name = async () => (await business().publicBrand()).displayName ?? branding.name
-  const base = { db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString() }
+  const relay = relayStops(env), base = { db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), ...(relay ? { relay } : {}) }
   try {
     if (pathname === '/api/rer/business-settings') return await business().handle(request)
     if (pathname === jobToolPath) return await jobEvents({ ...base, actor: 'Job tool' }, env.SESSION_SECRET, request)
