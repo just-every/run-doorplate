@@ -1,4 +1,6 @@
 import { ToolRefusal } from './errors.ts'
+import type { Returned } from './standing.ts'
+import type { SchemaProblem } from './types.ts'
 
 /** What a refused or held call tells the agent: what happened, and the call, field or time that moves it on. */
 export interface DoorAnswer { message: string; next: string }
@@ -7,11 +9,23 @@ export type AnswerEntry = DoorAnswer | ((fields: Record<string, unknown> & { ori
 
 const list = (value: unknown) => Array.isArray(value) ? value.map(String).join(', ') : String(value ?? '')
 const classes = (value: unknown) => `the ${list(value)} ${Array.isArray(value) && value.length !== 1 ? 'classes' : 'class'}`
+// `problems`, `arguments` and `more` come from arguments.ts. A seed refusing with the same code may send only its own fields.
+const corrections = (value: unknown, more?: unknown) => Array.isArray(value) ? [...(value as SchemaProblem[]).map(({ field, reason, expected }) =>
+  `${field || 'The arguments'} ${reason === 'missing' ? 'is missing; it ' : ''}must be ${expected}.`), ...(more ? ['There are more problems after these.'] : [])].join(' ') : ''
+const undeclared = (f: Record<string, unknown>) => {
+  const names = Array.isArray(f.arguments) ? f.arguments : [], more = Number(f.more ?? 0)
+  return { names: `${list(names)}${more ? `${names.length ? ' and ' : ''}${more} ${names.length ? 'more' : more === 1 ? 'unlisted name' : 'unlisted names'}` : ''}`,
+    takes: !Array.isArray(f.accepts) ? '' : f.accepts.length ? ` It takes ${list(f.accepts)}.` : ' It takes no arguments.' }
+}
 const stop = 'Stop calling tools here. Tell the operator and leave any unresolved action for independent verification.'
+
+const returnedYes = ({ at, message, again_from }: Returned) => `The yes given at ${at} carried nothing out: ${message.replace(/[^.!?]$/, '$&.')} The request waits for a person again${again_from ? `, and a yes can work from ${again_from}` : ''}.`
 
 // Admission can fail before a saved outcome is returned. Do not infer or
 // disclose whether a previous call exists from the current refusal.
 const reconcile = 'For an unresolved earlier call, keep its key and arguments and check the effect with an authorized read or the operator. Do not repeat the action, switch keys or widen policy to get a result.'
+
+const parts = 'Send a file in parts that fit, each as its own call with its own idempotency_key. Split a table by rows and repeat its heading line in every part.'
 
 /**
  * The door's code -> {message, next} table. Seeds add their own codes through
@@ -21,8 +35,8 @@ const reconcile = 'For an unresolved earlier call, keep its key and arguments an
 export const doorAnswers = {
   // Approval and review
   approval_required: f => f.url ? {
-    message: `${f.approvers} must approve ${f.action} at ${f.url} before ${f.expires_at}. This request is pending.`,
-    next: `Wait for the decision. Approval can start the action immediately. Only after approval, collect with the same arguments. Use the original idempotency_key for a change${f.requestState ? `, or requestState "${f.requestState}" for a read` : ''}. Current policy still applies. Do not start another action.`,
+    message: `${f.approvers} must approve ${f.action} at ${f.url} before ${f.expires_at}. This request is pending.${f.returned ? ` ${returnedYes(f.returned as Returned)}` : ''}${f.first ? ' The door asks because the owner has not given a lasting yes to this way of writing to customers. Their answer covers either this one only, or this one and later ones of its kind; the receipt says which.' : ''}`,
+    next: `${f.business_tool ? `Once, so that the owner is told, put it on their Today: pass the arguments of business_request in this answer, unchanged, to ${f.business_tool} at the Business, then the need it returns to session.report. ` : ''}${f.returned ? 'Tell the person you work for why, and when a yes can work. ' : ''}Wait for the decision. Approval can start the action immediately. Only after approval, collect with the same arguments. Use the original idempotency_key for a change${f.requestState ? `, or requestState "${f.requestState}" for a read` : ''}. Current policy still applies. Do not start another action.`,
   } : f.method ? {
     message: `Company policy asks a person to approve everyday work, and ${f.method} cannot open an approval request.`,
     next: 'Use a tool call for this work instead: a tool call opens an approval request and answers with its link.',
@@ -30,6 +44,8 @@ export const doorAnswers = {
     message: 'Current approval rules block collection on this call. Any earlier action may have taken effect.',
     next: reconcile,
   },
+  held_call_too_large: f => ({ message: `A person must approve this call, and a waiting call can carry at most ${f.max_bytes} bytes of arguments. These are ${f.sent_bytes} bytes. Nothing ran and nobody was asked.`,
+    next: `${parts} Each part asks for its own approval.` }),
   approval_unbound: { message: 'This older request lacks the original Business authorization. It cannot run.',
     next: `Leave this request closed. ${reconcile}` },
   approval_authority_lost: { message: 'The original Business authorization for this approval is no longer valid.',
@@ -38,8 +54,14 @@ export const doorAnswers = {
     next: 'Wait for the decision record to update. Do not start another action.' },
   approval_uncertain: { message: 'The app cannot confirm the outcome of this approved action. It may have taken effect.',
     next: 'Check the native record and audit with the owner. Do not repeat this action.' },
-  approval_rejected: { message: 'A person declined this approval request.',
-    next: 'Respect the decision. Leave this request closed and carry on with other work.' },
+  approval_rejected: f => f.reason ? { message: `A person declined this approval request. Their reason: ${f.reason}`,
+    next: 'Respect the decision. Leave this request closed. Let the reason guide later work, and do not ask for the same thing in other words.' }
+    : { message: 'A person declined this approval request.',
+      next: 'Respect the decision. Leave this request closed and carry on with other work.' },
+  approval_effect_changed: { message: 'A yes to this request no longer does what its page said. Nothing ran and the request still waits.',
+    next: 'Wait for the owner to read the request again. Do not start another action.' },
+  standing_approval_withdrawn: { message: 'The owner took back the lasting yes this call ran on, or agents were stopped, before it was sent.',
+    next: 'Check the native record. If nothing was sent and it is still wanted, make the same call again with the same key: it then waits for the owner.' },
   approval_expired: { message: 'This approval request is no longer available for a decision.',
     next: `Leave this request closed. ${reconcile}` },
   approval_evidence_changed: { message: 'The record, policy or approvers changed. This approval no longer applies.',
@@ -61,7 +83,10 @@ export const doorAnswers = {
     message: `Company policy has no answer yet for ${classes(f.unanswered)}, so calls in ${Array.isArray(f.unanswered) && f.unanswered.length === 1 ? 'it' : 'them'} are refused.`,
     next: `For new work, a person can set policy at ${f.setup_url}. ${reconcile}`,
   }),
-  policy_blocked: f => ({
+  policy_blocked: f => f.again_from ? {
+    message: `The limit company policy sets${f.rule ? ` before rule ${f.rule}` : ''} is used up for today. Nothing ran.`,
+    next: `The limit starts again at ${f.again_from}. Do not split the work or switch keys to get around it.`,
+  } : ({
     message: `Company policy${f.rule ? ` rule ${f.rule}` : ''} blocks ${classes(f.class)}${f.revision === null || f.revision === undefined ? '' : ` (policy revision ${f.revision})`}. This attempt was refused before execution. Earlier calls may have taken effect.`,
     next: `Report the block and continue with permitted work. ${reconcile}`,
   }),
@@ -97,13 +122,17 @@ export const doorAnswers = {
   capability_not_declared: f => ({ message: `This app does not offer ${f.capability} through its agent door.`, next: `Work through tools/list and the tools it returns; ${f.capability} is not available here.` }),
   resource_unavailable: { message: 'That resource does not exist here or this agent cannot see it.', next: 'Call resources/templates/list for readable resources, or a list tool for a current URI, then read that.' },
   invalid_arguments: f => ({
-    message: f.field ? `Argument ${f.field} is ${f.reason ?? 'invalid'}.` : f.arguments ? `This tool takes only its declared arguments; ${list(f.arguments)} ${Array.isArray(f.arguments) && f.arguments.length === 1 ? 'is' : 'are'} not among them.` : 'The arguments do not match this tool\'s input schema.',
+    message: corrections(f.problems, f.more_problems) || (f.field ? `Argument ${f.field} is ${f.reason ?? 'invalid'}.`
+      : f.arguments ? `This tool takes only its declared arguments, not ${undeclared(f).names}.${undeclared(f).takes}` : 'The arguments do not match this tool\'s input schema.'),
     next: f.field === 'requestState' ? 'Pass the requestState from this same call\'s own approval_required answer, with the same arguments, or omit it for a new read.'
-      : f.arguments ? `Remove ${list(f.arguments)} for a new call.` : `Check ${f.field ?? 'the arguments'} against the inputSchema in tools/list. ${reconcile}`,
+      : f.arguments ? `Remove ${undeclared(f).names} for a new call.` : f.problems ? 'Correct this and call again. This attempt changed nothing. Keep the original arguments when checking an earlier request.'
+      : `Check ${f.field ?? 'the arguments'} against the inputSchema in tools/list. ${reconcile}`,
   }),
-  undeclared_arguments: f => ({ message: `This tool takes only its declared arguments. It does not accept ${list(f.arguments)}.`, next: `Remove ${list(f.arguments)} for a new call.` }),
-  idempotency_key_required: { message: 'This tool changes data and needs an idempotency_key.',
-    next: `For a new action, choose a unique key of up to 200 characters. ${reconcile}` },
+  undeclared_arguments: f => ({ message: `This tool does not take ${undeclared(f).names}, so the call did not run.${undeclared(f).takes}`,
+    next: `Send what you meant under a name the tool takes, or remove ${undeclared(f).names}, then call again. The same idempotency_key still works.` }),
+  idempotency_key_required: f => ({ message: ['This tool changes data and needs an idempotency_key.',
+    corrections(Array.isArray(f.problems) ? f.problems.filter((problem: SchemaProblem) => problem.field !== 'idempotency_key') : undefined, f.more_problems)].filter(Boolean).join(' '),
+    next: `For a new action, choose a unique key of up to 200 characters. ${reconcile}` }),
   idempotency_conflict: { message: 'This call conflicts with the supplied idempotency_key.',
     next: `Use a unique key only for a separate, authorized action. ${reconcile}` },
   call_in_progress: { message: 'The door has no final outcome yet for this idempotency_key.',
@@ -116,12 +145,13 @@ export const doorAnswers = {
     next: 'Report target_invalid with the tool name to the person you work for and carry on with other tools.' },
   output_invalid: f => ({ message: 'The tool ran but its result failed validation. The effect is unconfirmed.',
     next: `Report output_invalid${f.decision_id ? ` with decision ${f.decision_id}` : ''}. Check the native record with an authorized read. Do not repeat the action.` }),
-  execution_failed: f => ({ message: `The tool stopped after it started. Its effect is unknown${f.decision_id ? ` (decision ${f.decision_id})` : ''}.`,
+  execution_failed: f => f.started === false ? { message: `The app failed before this approved action started${f.decision_id ? ` (decision ${f.decision_id})` : ''}. Nothing ran, and the request is closed.`,
+    next: 'Report execution_failed with the tool name. If the work is still wanted, call again with a new idempotency_key: a person is asked again.' } : ({ message: `The tool stopped after it started. Its effect is unknown${f.decision_id ? ` (decision ${f.decision_id})` : ''}.`,
     next: 'Check the native record with an authorized read or ask the operator to verify it. Do not repeat the action.' }),
   subject_erasure_in_progress: { message: 'A person this call concerns is being erased from this app right now, so the call did not run.',
     next: 'Leave that person\'s records alone and carry on with other work.' },
   subject_erased: { message: 'The person this call concerns was erased from this app; only a tombstone of the call remains.',
-    next: 'Do not resend or recreate their data; carry on with other work.' },
+    next: 'Do not resend or recreate their data. If the call was also about other people, send it without this person as new work.' },
 
   // Generic codes a seed can refuse with; the seed's ToolRefusal message names the record.
   not_found: { message: 'No record matches what this call named.', next: 'Find the current id with this app\'s list or search tools, and verify it before any new work.' },
@@ -133,7 +163,8 @@ export const doorAnswers = {
   // The wire
   rate_limited: f => ({ message: `This agent passed the door's limit of ${f.limit} requests per minute.`, next: `Wait ${f.retry_after} seconds (Retry-After) before further calls. ${reconcile}` }),
   origin_refused: f => ({ message: `Requests from origin ${f.from} are refused here.`, next: `Send the request without an Origin header, or from ${f.origin}.` }),
-  body_too_large: f => ({ message: `The request body is larger than this door's ${f.max_bytes} byte limit.`, next: 'Send less in one request: split the work across calls or shorten the arguments.' }),
+  body_too_large: f => ({ message: `This request is ${f.sent_bytes === undefined ? 'larger' : `${f.sent_bytes} bytes, more`} than the ${f.max_bytes} bytes this app takes in one request. Nothing ran.`,
+    next: `${parts} A file sent as base64 grows by a third, so at most about ${Math.floor(Number(f.max_bytes) * 0.74)} bytes of file fit in one request.` }),
   invalid_request: { message: 'The body is not a JSON-RPC 2.0 request.',
     next: 'Send one JSON object with jsonrpc "2.0", a string method, optional object params and an optional string or number id.' },
   unsupported_protocol_version: f => ({ message: `MCP protocol version ${f.requested} is not supported here. Supported versions: ${list(f.supported)}.`,

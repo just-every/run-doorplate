@@ -1,5 +1,5 @@
 import { retire } from './retired-refs.ts'
-import { restrictDecision } from './company-policy.ts'
+import { holdDecision, restrictDecision } from './company-policy.ts'
 import { canonical } from './policy/document.ts'
 import { decide, scopeMatches } from './policy/decide.ts'
 import type { Rule, PolicyDocument } from './policy/document.ts'
@@ -21,8 +21,16 @@ export interface AuditRow {
   idempotency_key: string | null; trace: string | null; ignored_arguments: string[]; replay_of: string | null
   resources?: string[]; resource_count?: number
   classification_refusal?: string
+  standing_approval?: string
 }
-export interface Evidence { company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown }
+export interface Evidence {
+  company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown
+  fixedRead?: string; readResult?: string
+  /** The door held this call as the first of its kind; the policy alone would have let it run. */
+  firstSend?: string
+  /** The owner's lasting yes this call ran on. */
+  standing?: string
+}
 export function newAudit(rt: Runtime, principal: Principal, tool: string, door: AuditRow['door'], trace: unknown): AuditRow {
   const id = crypto.randomUUID()
   return { id, role: principal.person.role, operation_id: principal.operationId ?? id, scopes: [...principal.scopes], client_id: principal.clientId ?? null, at: new Date(rt.now()).toISOString(), door, agent: { ...principal.agent, specialist: principal.agent.specialist ?? null }, sponsor: { id: principal.person.id, name: principal.person.name }, label: preparedBy(principal).label,
@@ -116,7 +124,7 @@ async function receiptCharge(rt: Runtime, principal: Principal, { request, origi
 /** Audit records the day's usage for every rule and declared class, even when the
  * current decision needs no daily cap. Return sums from D1, independent of the
  * number of reservations made today. Scope is matched against each counted call. */
-export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay) {
+export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay | { fixedRead: string }) {
   const day = Math.floor(rt.now() / 86400000) * 86400000
   const classes = new Set([...rt.tools.flatMap(tool => tool.classes), ...rt.options.resources?.flatMap(resource => resource.classes) ?? []])
   const sums: Record<string, number> = {}
@@ -124,8 +132,8 @@ export async function usage(rt: Runtime, document: PolicyDocument, principal: Pr
   if (!classes.size || !document.rules.length) return sums
   // decide adds the full effect facts to these sums. Count a matching charge
   // once, preserving every other reservation and the ledger itself.
-  const charged = replay && document.rules.some(rule => rule.max_per_day !== undefined)
-    ? await receiptCharge(rt, principal, replay) : null
+  const charged = replay && 'fixedRead' in replay ? replay.fixedRead
+    : replay && document.rules.some(rule => rule.max_per_day !== undefined) ? await receiptCharge(rt, principal, replay) : null
   const totals = await rt.options.db.prepare(`WITH rules AS MATERIALIZED (
       SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.seed') AS seed,
         json_extract(value,'$.specialist') AS specialist, json_extract(value,'$.agent') AS agent,
@@ -144,6 +152,8 @@ export async function usage(rt: Runtime, document: PolicyDocument, principal: Pr
   for (const {id, cls, amount} of totals.results) if (classes.has(cls)) sums[`${id}:${cls}`] = amount
   return sums
 }
+/** When today's limits start again. */
+export const nextDay = (rt: Runtime) => new Date((Math.floor(rt.now() / 86400000) + 1) * 86400000).toISOString()
 export const usageToday = (sums: Record<string, number>) => (rule: Rule, cls: ClassId) => sums[`${rule.id}:${cls}`] ?? 0
 export async function auditPage(rt: Runtime, url: URL) {
   const rows = (await rt.options.db.prepare('SELECT sequence,row,evidence FROM agent_door_audit WHERE sequence>? ORDER BY sequence LIMIT 200').bind(Number(url.searchParams.get('after')) || 0).all<{ sequence: number; row: string; evidence: string | null }>()).results
@@ -156,8 +166,9 @@ export async function auditPage(rt: Runtime, url: URL) {
     if (record.evidence) {
       const evidence: Evidence = JSON.parse(record.evidence)
       const result = decide({ document: evidence.document, revision: row.revision, call: { seed: rt.options.seed, specialist: row.agent.specialist ?? null, agent: row.agent.id, classes: evidence.classes }, usageToday: usageToday(evidence.usage) })
-      const effective = restrictDecision(result, evidence.company_policy)
-      if (canonical(row.company_policy ?? null) !== canonical(evidence.company_policy ?? null) || effective.result !== row.decision || effective.result !== evidence.result || JSON.stringify(result.classes) !== JSON.stringify(evidence.rules) || JSON.stringify(result.classes) !== JSON.stringify(row.rules)) differs++
+      const restricted = restrictDecision(result, evidence.company_policy)
+      const effective = evidence.firstSend && (restricted.result === 'autonomous' || restricted.result === 'review') ? holdDecision(restricted) : restricted
+      if (canonical(row.company_policy ?? null) !== canonical(evidence.company_policy ?? null) || effective.result !== row.decision || effective.result !== evidence.result || JSON.stringify(effective.classes) !== JSON.stringify(evidence.rules) || JSON.stringify(effective.classes) !== JSON.stringify(row.rules)) differs++
     }
     if (row.approval) {
       const item = await rt.options.db.prepare('SELECT approvals FROM agent_door_approvals WHERE id=?').bind(row.approval.id).first<{ approvals: string }>()

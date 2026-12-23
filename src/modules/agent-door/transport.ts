@@ -64,11 +64,11 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     const answer = await callTool(call, String(params.name ?? ''), params.arguments, principal, 'mcp', meta.traceparent, undefined, params.requestState, meta['com.runeditrun/native-proof'])
     const words = await explain(rt, answer.result)
     if (answer.status === 401) return rpcError(rpc.id, -32001, words!, 401, challenge(rt))
-    if (answer.status === 409) return rpcError(rpc.id, -32000, words!, 409)
+    if (answer.status === 409) return rpcError(rpc.id, -32000, { ...words!, ...answer.result.fields }, 409)
     if (answer.status === 500) return rpcError(rpc.id, -32603, words!, 500)
     if (answer.result.code === 'tool_not_found') return rpcError(rpc.id, -32602, { ...words!, ...answer.result.fields }, 400)
     if (answer.status === 403) return rpcError(rpc.id, -32000, { ...words!, ...answer.result.fields }, 403, challenge(rt, answer.scope))
-    return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, words, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
+    return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, words, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities'], rt.tools.find(tool => tool.name === params.name)))
   }
   if (rpc.method === 'tools/list') return toolList(call, state, principal, rpc)
   if (rpc.method === 'resources/templates/list') {

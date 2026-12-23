@@ -1,10 +1,10 @@
 # Doorplate operations
 
-Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.262 dev just-every/run-doorplate`.
+Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 dev just-every/run-doorplate`.
 It clones Doorplate, installs dependencies, sets up a local owner and starts the app.
 For later runs, enter `run-doorplate` and run `rer dev`. Run first-party operations
 from the checkout root. `rer VERB` below means
-`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.262 VERB`, matching Doorplate's pin
+`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 VERB`, matching Doorplate's pin
 in `package.json`. See [local commands](RUN-LOCALLY.md) and the
 [command contract](SEED-COMMAND-CONTRACT.md) for flags and effects.
 
@@ -39,7 +39,7 @@ use the pinned CLI to generate Doorplate's offline plan:
 rer deploy --dry-run --json
 ```
 
-Version 0.2.262 builds locally and uses Base's `local-plan` for Doorplate's
+Version 0.2.281 builds locally and uses Base's `local-plan` for Doorplate's
 `deploy.json`. Expect `"dryRun": true`, `"deployed": false` and
 `"providerChecked": false`. The plan makes zero provider requests. Hosted
 readiness still requires an owner-authorized deployment and evidence of upload
