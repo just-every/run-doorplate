@@ -15,7 +15,7 @@ export async function period(ctx: Context, given: unknown, zone: string | null, 
   const [readings, requests, jobs, stops] = await Promise.all([
     ctx.db.prepare('SELECT listing_id, read_at, rating, review_count FROM doorplate_readings WHERE rating IS NOT NULL OR review_count IS NOT NULL ORDER BY read_at, recorded_at').all<Totals>(),
     ctx.db.prepare("SELECT step, outcome_at FROM doorplate_requests WHERE outcome IN ('sent','handed_over')").all<{ step: number; outcome_at: string }>(),
-    ctx.db.prepare('SELECT recorded_at FROM doorplate_jobs').all<{ recorded_at: string }>(),
+    ctx.db.prepare("SELECT finished_on FROM doorplate_jobs WHERE kind='finished_job'").all<{ finished_on: string }>(),
     // One no can leave a mark for the address, the number and the job.
     ctx.db.prepare("SELECT DISTINCT said_at FROM doorplate_optouts WHERE reason='opted_out'").all<{ said_at: string }>(),
   ])
@@ -33,7 +33,7 @@ export async function period(ctx: Context, given: unknown, zone: string | null, 
       return { listing_id: listing.id, site_name: listing.site_name, before: shown(before), now: shown(now),
         ...(now ? {} : { unknown: 'Nobody recorded the rating and number of reviews of this page in this time, so whether something came is unknown. Read the page before you report.' }) }
     }),
-    jobs_recorded: jobs.results.filter(row => inside(row.recorded_at)).length,
+    jobs_finished: jobs.results.filter(row => inside(row.finished_on)).length,
     requests_sent: requests.results.filter(row => row.step === 1 && inside(row.outcome_at)).length,
     follow_ups_sent: requests.results.filter(row => row.step === 2 && inside(row.outcome_at)).length,
     times_someone_said_no: stops.results.filter(row => inside(row.said_at)).length,

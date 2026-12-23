@@ -96,7 +96,7 @@ The primary journey: The company's agent records the confirmed facts, reads each
 
 #### ASK-003 — Finished jobs arrive by themselves
 
-**Requirement.** The owner connects the tool that holds the company's jobs with an address and a signing secret shown once. Each finished job it reports is recorded once and its request is prepared under the same rules as any other. A customer who wants no messages there is opted out here, whatever comes first and under whatever address a later job arrives. A person who was erased does not come back with name or contact. What a person decided about a job is not undone by a later report. A finished job that is undone before its request went out may no longer be asked about. The request for a job that finished before the tool was connected says that the tool may have asked this customer itself. An open problem is no reason to leave a customer out.
+**Requirement.** The owner connects the tool that holds the company's jobs with an address and a signing secret shown once. Each finished job it reports is recorded once and its request is prepared under the same rules as any other. A customer who wants no messages there is opted out here, whatever comes first and under whatever address a later job arrives. A person who was erased does not come back with name or contact. What a person decided about a job is not undone by a later report. A finished job that is undone before its request went out may no longer be asked about. A job that finished before the tool was connected is recorded without a request, because the tool may have asked this customer itself, and the owner is asked to decide. An open problem is no reason to leave a customer out.
 
 **Acceptance.**
 
@@ -105,7 +105,7 @@ The primary journey: The company's agent records the confirmed facts, reads each
 3. Report a customer who wants no messages, then a job that is undone. Neither request may be sent.
 4. Report that a customer wants no messages, then their first job, then another with a new address. Neither is asked.
 5. Report two jobs of one customer at the same moment. Both are on record and one request exists.
-6. Report a job that finished before the tool was connected. Its request says to ask the owner first whether the tool asked this customer.
+6. Report a job that finished before the tool was connected. It is on record without a request, and the overview says to ask the owner whether the tool asked this customer.
 
 ### Core · Reviews and answers
 

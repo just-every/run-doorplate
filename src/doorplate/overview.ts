@@ -7,7 +7,7 @@ import { period } from './period.ts'
 import { jobTool } from './job-tool.ts'
 import { listings } from './listings.ts'
 import { latestEnquiries } from './numbers.ts'
-import { beforeConnection, jobLines } from './requests.ts'
+import { jobLines } from './requests.ts'
 import { reviewLines } from './reviews.ts'
 import { siteName } from './sites.ts'
 import { companyZone, dayOf, noZone } from './zone.ts'
@@ -41,9 +41,10 @@ export async function overview(ctx: Context) {
   add(waiting, { do: `Read the pages with ${plural(waiting, 'submitted correction')} again`, why: 'Only a later reading shows that a correction is live.', tool: 'doorplate.listing.record_reading', app: '/app/listings', count: waiting })
   add(reviewsIn('approved').length, { do: `Post ${plural(reviewsIn('approved').length, 'approved reply', 'approved replies')} and record ${reviewsIn('approved').length === 1 ? 'it' : 'them'} live`, why: 'An approved reply is not on the site until someone posts it.', tool: 'doorplate.reply.record_live', app: '/app/reviews', count: reviewsIn('approved').length })
   add(reviewsIn('draft').length, { do: `A person has to approve ${plural(reviewsIn('draft').length, 'drafted reply', 'drafted replies')}`, why: 'No reply is posted without a person\'s approval.', tool: '', app: '/app/reviews', count: reviewsIn('draft').length })
-  const early = await beforeConnection(ctx), earlier = jobsIn('to_send').filter(job => early.has(job.job_id)).length
-  add(jobsIn('to_send').length, { do: `Send or hand over ${plural(jobsIn('to_send').length, 'prepared request')} and record what happened`, why: `Prepared is not sent.${earlier ? ` ${earlier} of these finished before the job tool was connected. Ask the owner first whether the job tool asked those customers itself.` : ''}`, tool: 'doorplate.request.list {"state":"to_send"}', app: '/app/requests', count: jobsIn('to_send').length })
-  add(jobsIn('not_asked').length, { do: `Ask about ${plural(jobsIn('not_asked').length, 'job')} not asked yet`, why: 'Every customer is asked, whatever they may think.', tool: 'doorplate.request.list {"state":"not_asked"}', app: '/app/requests', count: jobsIn('not_asked').length })
+  add(jobsIn('to_send').length, { do: `Send or hand over ${plural(jobsIn('to_send').length, 'prepared request')} and record what happened`, why: 'Prepared is not sent.', tool: 'doorplate.request.list {"state":"to_send"}', app: '/app/requests', count: jobsIn('to_send').length })
+  const early = jobsIn('not_asked').filter(job => job.finished_before_connection).length, unasked = jobsIn('not_asked').length - early
+  add(unasked, { do: `Ask about ${plural(unasked, 'job')} not asked yet`, why: 'Every customer is asked, whatever they may think.', tool: 'doorplate.request.list {"state":"not_asked"}', app: '/app/requests', count: unasked })
+  add(early, { do: `Ask the owner whether the job tool asked the ${early === 1 ? 'customer' : 'customers'} of ${plural(early, 'job')} itself, then prepare the request or leave the job out`, why: 'These jobs finished before the job tool was connected. Doorplate cannot see what the tool sent then, and nobody should be asked twice.', tool: 'doorplate.request.list {"state":"not_asked"}', app: '/app/requests', count: early })
   add(jobsIn('follow_up_due').length, { do: `Prepare the one follow-up for ${plural(jobsIn('follow_up_due').length, 'job')}, if no review came`, why: 'Look for a review by this customer first. A follow-up is allowed, not required, so leave it if the owner wants none.', tool: 'doorplate.request.list {"state":"follow_up_due"}', app: '/app/requests', count: jobsIn('follow_up_due').length })
   add(!jobs.length && !tool, { do: 'Ask the owner to connect the tool that holds the company\'s jobs, or record each finished job by hand', why: 'Connected, every finished job arrives by itself and its request is prepared.', tool: 'doorplate.connection.read {}', app: '/app/requests' })
   add(old, { do: `Look through ${plural(old, 'review')} that ${old === 1 ? 'was' : 'were'} there before Doorplate, and answer or close ${old === 1 ? 'it' : 'each'}`, why: 'They are not news. An answer still helps buyers who read them.', tool: 'doorplate.review.read {"state":"new"}', app: '/app/reviews', count: old })

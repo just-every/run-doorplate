@@ -20,6 +20,8 @@ CREATE TABLE doorplate_job_events (
   job_id TEXT REFERENCES doorplate_jobs (id),
   no_contact INTEGER NOT NULL CHECK (no_contact IN (0, 1)),
   undone INTEGER NOT NULL CHECK (undone IN (0, 1)),
+  -- It happened before the tool was connected, so the tool may have asked the customer itself.
+  early INTEGER NOT NULL CHECK (early IN (0, 1)),
   occurred_at TEXT NOT NULL,
   received_at TEXT NOT NULL
 ) STRICT;

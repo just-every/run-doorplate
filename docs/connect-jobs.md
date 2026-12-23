@@ -6,7 +6,7 @@ The owner does this once.
 
 1. Open **Requests** in Doorplate and choose **Connect the job tool**. It shows an address and a signing secret. The secret is shown only then.
 2. Enter both in the job tool, where it asks for the review tool. In Glove that is **More**, **Team**, **Connected tools**.
-3. Switch off review messages in the job tool itself. Doorplate cannot see them, so a customer would be asked twice. If they were on before, tell your agent since when. The job tool may send its recent jobs, and those customers were asked already. Doorplate marks each such request until you decide.
+3. Switch off review messages in the job tool itself. Doorplate cannot see them, so a customer would be asked twice. If they were on before, tell your agent since when.
 
 Both tools need a public address, so this does not work with a local trial. If you lose the secret, make a new one. The earlier one stops working at once.
 
@@ -22,7 +22,7 @@ A finished job brings the name, email, phone and kind of work that the job tool 
 - If you or your agent marked a job as not to be asked, it stays that way when the job tool reports it again.
 - A second job for the same customer on the same day is recorded and not asked again. A job on another day has its own request. Right before it is sent, your agent sees when this customer was asked before.
 - If a finished job is undone before the request went out, the request may no longer be sent.
-- A job that finished more than 45 days before it arrives is recorded and not asked. A new job tool may send its whole past.
+- A new job tool may send its whole past. A job that finished before you connected the tool is recorded without a request, because the tool may have asked that customer itself. You or your agent prepare it, or leave it out. A job more than 45 days old is left out by itself.
 
 ## For another tool
 

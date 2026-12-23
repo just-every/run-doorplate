@@ -59,6 +59,8 @@ async function earlierNo(ctx: Context, event: Event): Promise<Optout | null> {
   return all.find(row => row.reason === 'erased') ?? all[0] ?? null
 }
 
+const isEarly = async (ctx: Context, at: string) => await ctx.db.prepare('SELECT 1 AS early FROM doorplate_job_tool WHERE connected_at>?').bind(at).first() !== null
+
 /** Prepare the one request, unless another job of this customer on this day has it or a person decided against it. */
 async function ask(ctx: Context, ref: string) {
   const job = (await jobOf(ctx, ref))!, others = await sameCustomerAndDay(ctx, job)
@@ -69,6 +71,8 @@ async function ask(ctx: Context, ref: string) {
   if (others.some(row => !row.skip_reason && (row.has_request || row.place < job.place))) await skipJob(ctx, { job_id: job.id, reason: 'asked_for_another_job' })
   // A tool that is new here may send its whole past.
   else if (daysBetween(job.finished_on, ctx.now) > followUpUntil) await skipJob(ctx, { job_id: job.id, reason: 'too_long_ago' })
+  // Before it was connected, the tool may have asked its customers itself. Nobody here knows, so somebody has to decide.
+  else if (await isEarly(ctx, job.finished_on)) return
   // Without a site that allows asking, or with several, the job stays in the list of jobs not asked yet.
   else await prepareRequest(ctx, { job_id: job.id }).catch(error => { if (!(error instanceof Invalid)) throw error })
 }
@@ -115,8 +119,8 @@ async function take(ctx: Context, body: string) {
   const known = await ctx.db.prepare('SELECT digest FROM doorplate_job_events WHERE event_id=?').bind(event.eventId).first<string>('digest')
   if (known) return known === digest ? answer({ received: true, already: true }) : answer({ error: 'This eventId is on record with other content.' }, 409)
   const job_id = await (event.type === 'job.finished' ? finished : changed)(ctx, event)
-  await ctx.db.prepare('INSERT INTO doorplate_job_events (event_id, digest, type, customer, job, job_id, no_contact, undone, occurred_at, received_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT (event_id) DO NOTHING')
-    .bind(event.eventId, digest, event.type, event.customer, event.job, job_id, Number(event.no_contact), Number(event.undone), event.at, ctx.now).run()
+  await ctx.db.prepare('INSERT INTO doorplate_job_events (event_id, digest, type, customer, job, job_id, no_contact, undone, early, occurred_at, received_at) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (event_id) DO NOTHING')
+    .bind(event.eventId, digest, event.type, event.customer, event.job, job_id, Number(event.no_contact), Number(event.undone), Number(await isEarly(ctx, event.at)), event.at, ctx.now).run()
   return answer({ received: true })
 }
 

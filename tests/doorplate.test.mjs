@@ -110,8 +110,10 @@ async function jobTool(t) {
   const door = await company(t)
   const act = (name, headers = {}) => door.web(new Request(`https://doorplate.test/app/do/${name}`, { method: 'POST', headers: { origin: 'https://doorplate.test', cookie: door.cookie, 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: '' }))
   let tool
-  const connect = async () => {
+  // The jobs in these stories finished while the tool was connected, unless a story says otherwise.
+  const connect = async (since = day(30)) => {
     const shown = await (await act('tool.connect')).text()
+    door.sql.prepare('UPDATE doorplate_job_tool SET connected_at=?').run(since)
     return tool = { address: shown.match(/<pre id="address">([^<]+)/)[1], secret: shown.match(/<pre id="secret">([^<]+)/)[1] }
   }
   const send = async (event, { at = Math.floor(Date.now() / 1000), secret = tool.secret } = {}) => {
@@ -210,30 +212,32 @@ test('the job tool gets nobody asked who said no, was erased, was left out by a 
 })
 
 test('the weekly message tells what came, what was there before and what nobody read', async t => {
-  const { connect, send, read, write, listing_id, cookie, get } = await jobTool(t)
+  const { connect, send, states, read, write, listing_id, cookie, get } = await jobTool(t)
   const { listing: yelp } = await write('listing.save', { site: 'yelp', url: 'https://www.yelp.com/biz/ashby', evidence: 'Found by name.', seen_at: day(20) })
   const page = (days, copy, reviews, rating, review_count) => write('review.record', { listing_id, read_at: day(days), read_by: 'Agent', copy, reviews, rating, review_count })
   await page(10, '4.0 stars, 1 review. Lou. Tidy.', [{ reviewer: 'Lou', rating: 4, text: 'Tidy.' }], 4, 1)
+  await connect(day(2))
+  for (const [event, job, customer, days] of [['e0', 'G-0', 'ode', 3], ['e1', 'G-1', 'mara', 3], ['e2', 'G-2', 'nell', 1], ['e3', 'G-3', 'omar', 9]]) assert.equal(await send(finished(event, job, customer, {}, { occurredAt: day(days) })), 200)
+  // The job tool may have asked the customers of its earlier jobs itself, so nothing is prepared before somebody decides.
+  assert.deepEqual(await states(), { 'G-0': 'not_asked', 'G-1': 'not_asked', 'G-2': 'to_send', 'G-3': 'not_asked' })
   await connect()
-  assert.equal(await send(finished('e1', 'G-1', 'mara')), 200)
-  assert.equal(await send(finished('e2', 'G-2', 'nell', {}, { occurredAt: new Date().toISOString() })), 200)
-  // The job tool may have asked the customers of its earlier jobs itself.
-  const { jobs } = await read('request.list', {}), of = ref => jobs.find(job => job.ref === ref).requests[0].request_id
-  const early = await read('request.read', { request_id: of('G-1') })
-  assert.deepEqual([early.may_send, early.finished_before_connection, /asked_for_another_job/.test(early.advice)], [true, true, true])
-  assert.match(early.text, /a review of us on Google\?/)
-  assert.match(await (await get('/app/requests?id=' + of('G-1'), { cookie })).text(), /finished before the job tool was connected/)
-  assert.equal((await read('request.read', { request_id: of('G-2') })).finished_before_connection, undefined)
-  assert.match((await read('workspace.read', {})).next.find(step => /prepared request/.test(step.do)).why, /1 of these finished before/)
-  assert.match((await write('request.record', { request_id: of('G-1'), outcome: 'not_sent', at: new Date().toISOString(), by: 'Agent', evidence: 'Asked by the job tool.' })).next, /doorplate\.job\.skip/)
+  const held = (await read('request.list', { state: 'not_asked' })).jobs
+  assert.deepEqual(held.map(job => job.finished_before_connection), [true, true, true], 'a new secret does not forget it')
+  assert.match((await read('workspace.read', {})).next.find(step => /job tool asked/.test(step.do)).do, /customers of 3 jobs/)
+  assert.match(await (await get('/app/requests', { cookie })).text(), /may have asked this customer itself/)
   await write('job.skip', { ref: 'G-1', reason: 'asked_for_another_job' })
+  const { request_id: given } = await write('request.prepare', { ref: 'G-0' }), asked = await read('request.read', { request_id: given })
+  assert.equal(asked.may_send, true)
+  assert.match(asked.text, /a review of us on Google\?/)
+  assert.match((await write('request.record', { request_id: given, outcome: 'not_sent', at: new Date().toISOString(), by: 'Agent', evidence: 'The owner wants to wait.' })).next, /doorplate\.job\.skip/)
+  const { jobs } = await read('request.list', {}), of = ref => jobs.find(job => job.ref === ref).requests[0].request_id
   await write('request.record', { request_id: of('G-2'), outcome: 'sent', at: new Date().toISOString(), by: 'Mail', evidence: 'Message id 7' })
   const before = (await read('workspace.read', { since: day(7).slice(0, 10) })).came_since
   assert.deepEqual([before.reviews_came, before.listings.map(row => row.now)], [[], [null, null]])
   assert.match(before.listings[0].unknown, /unknown/)
   await page(0, '3.5 stars, 2 reviews. Nell. Still smokes. Lou. Tidy.', [{ reviewer: 'Nell', rating: 3, text: 'Still smokes.' }, { reviewer: 'Lou', rating: 4, text: 'Tidy.' }], 3.5, 2)
   const { came_since: week, next } = await read('workspace.read', { since: day(7).slice(0, 10) })
-  assert.deepEqual([week.reviews_came.map(row => [row.reviewer, row.rating]), week.jobs_recorded, week.requests_sent, week.follow_ups_sent], [[['Nell', 3]], 2, 1, 0])
+  assert.deepEqual([week.reviews_came.map(row => [row.reviewer, row.rating]), week.jobs_finished, week.requests_sent, week.follow_ups_sent], [[['Nell', 3]], 3, 1, 0])
   const google = week.listings.find(row => row.listing_id === listing_id)
   assert.deepEqual([google.before.review_count, google.now.review_count, google.before.rating, google.now.rating], [1, 2, 4, 3.5])
   assert.deepEqual([week.listings.find(row => row.listing_id === yelp.id).now, next.filter(step => /new review|before Doorplate/.test(step.do)).map(step => step.do.match(/\d+ (new )?review/)[0])], [null, ['1 new review', '1 review']])
