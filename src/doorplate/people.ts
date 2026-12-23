@@ -2,7 +2,7 @@ import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/
 import { closeHeldCalls, expireHeld } from './held.ts'
 import { type Context, type Input, Invalid, daysAfter, erased, fingerprint, instant, occursIn, probe, sha256, squash, strike, text, wordCount } from './model.ts'
 import { stopAddress } from './stops/company-stops.ts'
-import { type Note, apart, asNote, lastNumber, linkUsed, noteOf, part, ways } from './stops/note.ts'
+import { type Note, allLetters, apart, asNote, lastNumber, linkUsed, noteOf, part, ways } from './stops/note.ts'
 import { toldBeforeErasure } from './stops/index.ts'
 import { type Entry, markStatements, optOut } from './stops/record.ts'
 import { write } from './write.ts'
@@ -154,7 +154,7 @@ export async function stopByToken(ctx: Context, token: string) {
   const found = await ctx.db.prepare('SELECT id, job_id FROM doorplate_requests WHERE stop_token=?').bind(token).first<{ id: string; job_id: string }>()
   if (!found) return null
   return { found, stop: (everything: boolean) => sayStop(ctx, { request_id: found.id }, { at: ctx.now,
-    text: everything ? `${linkUsed} and wants no letters at all` : linkUsed, said_to: everything ? ways.link : null }) }
+    text: everything ? allLetters : linkUsed, said_to: everything ? ways.link : null }) }
 }
 
 interface Written { id: string; listing_id: string; job_id: string | null; reviewer: string | null; text: string | null; live_text: string | null; erased_at: string | null }

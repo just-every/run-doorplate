@@ -30,8 +30,13 @@ test('an owner without a Business and without mail lets an agent in, says yes, s
   // Look sees only reads. Work sees the rest, except erasing a person.
   const seen = async key => (await mcp(key, 'tools/list')).tools
   const reads = await seen(look), all = (await seen(work)).map(tool => tool.name)
-  assert.ok(reads.length === 11 && reads.every(tool => tool.annotations.readOnlyHint), reads.map(tool => tool.name).join())
-  assert.equal(all.length, 28)
+  assert.ok(reads.length === 12 && reads.every(tool => tool.annotations.readOnlyHint), reads.map(tool => tool.name).join())
+  assert.equal(all.length, 30)
+  // Both may know who said stop. Only work may add a stop.
+  const said = { stops: [{ email: 'nils@example.invalid', at: '2026-03-01', said_to: 'Newsletter' }], idempotency_key: 'stops' }
+  assert.equal((await call(look, 'stops.take', said)).status, 403)
+  assert.equal((await call(work, 'stops.take', said)).structuredContent.taken, 1)
+  assert.deepEqual((await call(look, 'stops.read')).structuredContent.stops.map(row => row.email), ['nils@example.invalid'])
   assert.ok(!all.includes('doorplate.person.erase') && all.includes('doorplate.optout.record') && all.includes('doorplate.outside.list'))
   assert.equal((await call(look, 'workspace.read')).isError, false)
   const facts = { name: 'Ashby Chimney Sweeps', source: 'Owner', idempotency_key: 'facts' }
@@ -77,6 +82,45 @@ test('an owner without a Business and without mail lets an agent in, says yes, s
   assert.ok(!JSON.stringify(keys).includes(look.token))
 })
 
+test('a fact is confirmed by a signed-in person, whatever an agent was told', async t => {
+  const owner = await alone(t), { make, call } = agents(owner), work = await make('Helper', 'work')
+  const run = async (name, args) => { const result = await call(work, name, { idempotency_key: crypto.randomUUID(), ...args }); assert.equal(result.isError, false, JSON.stringify(result)); return result.structuredContent }
+  const facts = async () => Object.fromEntries((await call(work, 'fact.read')).structuredContent.facts.map(fact => [fact.field, fact]))
+  const page = async path => (await owner.fetch(path, { cookie: owner.cookie })).text()
+  const told = { confirmed_by: 'Ines Ashby', confirmed_at: '2026-03-02T09:00:00.000Z' }
+  await run('fact.save', { phone: '01632 960144', hours: { mon: ['08:00-12:00', '13:00-17:00'], sun: [] }, links: ['https://ashby.example/a', 'https://ashby.example/b'], not_published: ['address'], source: 'Owner, by "phone"', ...told })
+  for (const fact of Object.values(await facts())) assert.deepEqual([fact.confirmed_by, fact.confirmed_at, fact.said_to_be_confirmed], [null, null, { by: told.confirmed_by, at: told.confirmed_at }])
+  // An agent that gives its own name has asked nobody.
+  const agent = (await facts()).phone.recorded_by
+  await run('fact.save', { name: 'Ashby Chimney Sweeps', source: 'Website', confirmed_by: agent, confirmed_at: told.confirmed_at })
+  assert.deepEqual([(await facts()).name.confirmed_by, (await facts()).name.said_to_be_confirmed], [null, undefined])
+  // The Listings page tells the owner to confirm. The agent is told to ask the owner.
+  const { listing } = await run('listing.save', { site: 'google', url: 'https://maps.google.example/ashby', evidence: 'Found by name.', seen_at: '2026-03-04T10:00:00Z' })
+  await run('listing.record_reading', { listing_id: listing.id, read_at: '2026-03-04T10:00:00Z', read_by: 'Agent', copy: 'Phone 01632 960199', phone: '01632 960199' })
+  assert.match((await call(work, 'listing.compare')).structuredContent.differences[0].caution, /Ask the owner/)
+  assert.match(await page('/app/listings'), /Confirm it under Facts before you change the listing/)
+  assert.doesNotMatch(await page('/app/listings'), /Ask the owner/)
+  assert.ok((await call(work, 'workspace.read')).structuredContent.next.some(step => step.do.startsWith('Ask the owner to confirm: ') && step.who === 'A signed-in person'))
+
+  // One click for each fact, with the value the page shows and nothing else changed.
+  const shown = await page('/app/facts'), before = await facts()
+  assert.match(shown, new RegExp(`says that Ines Ashby confirmed it on`))
+  const plain = value => value.replaceAll('&quot;', '"').replaceAll('&#39;', '\'').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
+  const clicks = shown.split('<form ').filter(form => form.includes('this is right')).map(form => new URLSearchParams([...form.matchAll(/type="hidden" name="([^"]*)" value="([^"]*)"/g)].map(([, name, value]) => [name, plain(value)])))
+  assert.equal(clicks.length, 5)
+  for (const body of clicks) {
+    const answer = await owner.web(new Request(origin + '/app/do/fact.save', { method: 'POST', headers: { origin, cookie: owner.cookie }, body }))
+    assert.ok(answer.status < 400, await answer.text())
+  }
+  const after = await facts()
+  for (const [field, fact] of Object.entries(after)) {
+    assert.deepEqual([fact.value, fact.published, fact.source], [before[field].value, before[field].published, before[field].source])
+    assert.ok(fact.confirmed_by && fact.confirmed_by === fact.recorded_by && fact.said_to_be_confirmed === undefined, field)
+  }
+  assert.doesNotMatch(await page('/app/facts'), /this is right|not confirmed/)
+  assert.equal((await call(work, 'listing.compare')).structuredContent.differences[0].caution, undefined)
+})
+
 test('the customer\'s own stop is listed for the owner\'s agent, without words or names', async t => {
   const owner = await alone(t), { make, call } = agents(owner)
   const work = await make('Helper', 'work'), page = 'https://maps.google.example/ashby-sweeps', since = new Date(Date.now() - 1000).toISOString()
@@ -90,11 +134,13 @@ test('the customer\'s own stop is listed for the owner\'s agent, without words o
   // The company wrote B's no down itself. That is not somebody outside.
   await run('optout.record', { job_id: owner.sql.prepare("SELECT id FROM doorplate_jobs WHERE ref='B'").get().id, said_at: new Date().toISOString(), evidence: 'Said so on the phone.' })
   assert.deepEqual(await read('outside.list', { since }), { events: [], more: false })
-  const click = async ref => {
-    const { text } = await read('request.read', { request_id: asked[ref] })
-    assert.equal((await owner.fetch(text.match(/https:\S+(\/stop\/[0-9a-f]{32})/)[1], { method: 'POST' })).status, 200)
-  }
+  const links = {}
+  for (const ref of ['A', 'B', 'C']) links[ref] = '/stop/' + owner.sql.prepare('SELECT stop_token FROM doorplate_requests WHERE id=?').get(asked[ref]).stop_token
+  const click = async (ref, button = '') => assert.equal((await owner.fetch(links[ref] + button, { method: 'POST' })).status, 200)
+  const page_ = async () => (await owner.fetch('/app/requests?state=opted_out', { cookie: owner.cookie })).text()
   await click('A')
+  assert.match(await page_(), /no messages about reviews\. Where: the link in a review request, with “Stop the messages”/)
+  assert.deepEqual((await read('request.list', { state: 'opted_out' })).jobs.map(job => [job.ref, job.stopped.letters]), [['B', 'all'], ['A', 'about_reviews']])
   const { events, more } = await read('outside.list', { since })
   assert.equal(more, false)
   // The address and the number are one person and one click.
@@ -105,12 +151,25 @@ test('the customer\'s own stop is listed for the owner\'s agent, without words o
   // A later job of the same person takes the stop over. Nobody clicked again.
   await run('job.record', { ref: 'D', finished_on: '2026-03-06', name: 'Mara Lind', email: 'mara@example.invalid', phone: '01632 960999' })
   assert.equal((await read('outside.list', { since })).events.length, 1)
-  await click('C')
-  assert.deepEqual((await read('outside.list', { since })).events.map(event => event.id), ['stop:' + asked.A, 'stop:' + asked.C])
+  assert.deepEqual((await read('stops.read')).stops.map(row => row.email), ['jon@example.invalid'], 'a no to review requests stays here')
+  await click('C', '?all=1')
+  const ids = async () => (await read('outside.list', { since })).events.map(event => event.id)
+  assert.deepEqual(await ids(), ['stop:' + asked.A, 'stop-all:' + asked.C])
+  assert.match(await page_(), /no letters from the company at all\. Where: the link in a review request, with “Stop all letters”/)
+  // The other button afterwards is something new. Neither a third click nor a later job is.
+  await click('A', '?all=1')
+  const both = await ids()
+  assert.deepEqual(both, ['stop-all:' + asked.C, 'stop-all:' + asked.A])
+  assert.deepEqual((await read('stops.read')).stops.map(row => row.email).sort(), ['jon@example.invalid', 'mara@example.invalid', 'tess@example.invalid'])
+  await click('A'), await click('A', '?all=1')
+  await run('job.record', { ref: 'E', finished_on: '2026-03-07', name: 'Mara Lind', email: 'mara@example.invalid', phone: '01632 960888' })
+  assert.deepEqual(await ids(), both)
   // Erasing the person takes the event away and keeps the stop itself.
   const erased = await owner.web(new Request(origin + '/app/do/person.erase', { method: 'POST', headers: { origin, cookie: owner.cookie }, body: new URLSearchParams({ email: 'tess@example.invalid' }) }))
   assert.equal(erased.status, 200, await erased.text())
-  assert.deepEqual((await read('outside.list', { since })).events.map(event => event.id), ['stop:' + asked.A])
+  assert.deepEqual(await ids(), ['stop-all:' + asked.A])
+  assert.deepEqual((await read('stops.read')).stops.map(row => row.email).sort(), ['jon@example.invalid', 'mara@example.invalid'])
+  assert.doesNotMatch(JSON.stringify(await read('request.list', {})), /example\.invalid|01632|link in/)
 })
 
 test('a paired owner makes a key after Open from the Business, and the Business agent goes on', async t => {

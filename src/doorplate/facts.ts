@@ -19,14 +19,19 @@ export interface Fact {
   value: Value | null
   published: boolean
   source: string
+  /** The signed-in person who confirmed it in the app. Nobody else can say that for them. */
   confirmed_by: string | null
   confirmed_at: string | null
+  /** An agent wrote down that this person confirmed it. Doorplate has not heard it from them. */
+  said_to_be_confirmed?: { by: string; at: string }
   recorded_by: string
   recorded_at: string
 }
 
-interface Row extends Omit<Fact, 'value' | 'published'> { value: string | null }
-const fact = ({ value, ...row }: Row): Fact => ({ ...row, value: value === null ? null : JSON.parse(value), published: value !== null })
+interface Row extends Omit<Fact, 'value' | 'published' | 'said_to_be_confirmed'> { value: string | null }
+const fact = ({ value, confirmed_by: by, confirmed_at: at, ...row }: Row): Fact => ({ ...row, value: value === null ? null : JSON.parse(value), published: value !== null,
+  // The app writes the signed-in person into both. What an agent records carries the name of the agent.
+  ...(by === null || at === null || by === row.recorded_by ? { confirmed_by: by, confirmed_at: at } : { confirmed_by: null, confirmed_at: null, said_to_be_confirmed: { by, at } }) })
 const columns = 'field, value, source, confirmed_by, confirmed_at, recorded_by, recorded_at'
 
 export function checkHours(value: Hours, key = 'hours'): Hours {
@@ -68,9 +73,11 @@ export async function saveFacts(ctx: Context, input: Input) {
   const zone = typeof input.time_zone === 'string' ? checkZone(input.time_zone) : null
   const saved = [...given, ...new Set(hidden)]
   if (!saved.length && !zone) throw new Invalid(`Give at least one fact: ${fields.join(', ')}, time_zone, or name a fact in not_published.`)
-  const by = text(input, 'confirmed_by')
-  if (!by !== (input.confirmed_at === undefined)) throw new Invalid('Give confirmed_by and confirmed_at together: who confirmed the fact and when. Leave both out if nobody has confirmed it yet.')
-  const at = by ? instant(ctx, input, 'confirmed_at') : null
+  const named = text(input, 'confirmed_by')
+  if (!named !== (input.confirmed_at === undefined)) throw new Invalid('Give confirmed_by and confirmed_at together: who confirmed the fact and when. Leave both out if nobody has confirmed it yet.')
+  const when = named ? instant(ctx, input, 'confirmed_at') : null
+  // An agent that names itself has asked nobody.
+  const [by, at] = ctx.agentWrite && named === ctx.actor ? [null, null] : [named, when]
   const rows = saved.map(field => ctx.db.prepare(`INSERT INTO doorplate_facts (${columns}) VALUES (?,?,?,?,?,?,?)`)
     .bind(field, hidden.includes(field) ? null : JSON.stringify(checked(field, input[field])),
       text(input, 'source'), by, at, ctx.actor, ctx.now))

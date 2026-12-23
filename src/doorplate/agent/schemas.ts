@@ -45,7 +45,7 @@ export const schemas: Record<CommandName, JsonSchemaObject> = {
     time_zone: line(100, 'Where the company works, as an IANA name such as Australia/Melbourne. Dates for customers and the owner are that zone\'s days. Ask, never guess. Kept as a setting with who saved it, without source and confirmation.'),
     not_published: { ...fieldList, description: 'Facts the company does not want shown, for example ["address"] when it works from a home.' },
     source: text(500, 'Where these values come from, for example "Owner, by phone" or the company\'s own contact page.'),
-    confirmed_by: line(120, 'The person of the company who confirmed them. Leave out if nobody has.'), confirmed_at: moment('When that person confirmed them.') }),
+    confirmed_by: line(120, 'The person of the company who told you they are right. Leave out if nobody has. It is kept as what you were told: the fact counts as confirmed once that person confirms it in the app.'), confirmed_at: moment('When that person confirmed them.') }),
   'listing.read': closed([], { listing_id: id('listing', 'One listing with what it says and all its readings.'), reading_id: id('reading', 'One reading with its full copy.') }),
   'listing.save': closed(['evidence', 'seen_at'], { site, listing_id: id('listing', 'Correct a listing on record.'), url: url('The public address of the listing.'),
     not_found: { const: true, description: 'You searched the site and the company is not there.' },

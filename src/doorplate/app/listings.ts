@@ -1,5 +1,5 @@
 import type { Difference } from '../compare.ts'
-import { type Compared, show } from '../compare.ts'
+import { type Compared, show, unconfirmed } from '../compare.ts'
 import { type Field, fields, labels } from '../facts.ts'
 import { type Listing, type Seen, linkAdvice } from '../listings.ts'
 import { howToEdit, sites } from '../sites.ts'
@@ -20,7 +20,7 @@ const label = (field: string) => field === 'listing' ? 'Missing listing' : label
 type Ranked = Compared['differences'][number]
 type Line = Listing & { last_reading_at: string | null; rating: number | null; review_count: number | null; rating_read_at: string | null }
 
-function difference(row: Ranked, back: string, { now, zone }: View) {
+function difference(row: Ranked, back: string, { now, zone, owner }: View) {
   const when = whenIn(zone)
   return `<li id="${row.listing_id}-${row.field}"><div class="spread"><h3>${row.rank}. ${e(label(row.field))} on <a href="/app/listings?listing=${row.listing_id}">${e(row.site_name)}</a></h3>${pill(...state[row.state])}</div>
 <p class="soft">${e(row.why)}</p>
@@ -28,7 +28,7 @@ function difference(row: Ranked, back: string, { now, zone }: View) {
 <p><b>${e(row.correction)}</b></p>
 <p class="soft">Where: ${row.where.url ? outside(row.where.url, 'open the listing') + '. ' : ''}${e(row.where.how)}</p>
 <p class="soft">${row.fact ? row.fact.confirmed_by ? `Fact confirmed by ${e(row.fact.confirmed_by)} on ${when(row.fact.confirmed_at)}. ` : '' : ''}Seen on ${when(row.read_at, true)}${row.reading_id ? ` in <a href="/app/listings?reading=${row.reading_id}">this copy</a>` : ''}. ${row.enquiries_at_site ? `${row.enquiries_at_site.number} enquiries from this site in ${monthName(row.enquiries_at_site.month)}${row.enquiries_at_site.month === now.slice(0, 7) ? ' so far' : ''}.` : 'Enquiries from this site: unknown.'}</p>
-${row.caution ? `<p>${pill('check first', 'warn')} ${e(row.caution)}</p>` : ''}
+${row.caution ? `<p>${pill('check first', 'warn')} ${e(owner ? row.caution.replace(unconfirmed.agent, unconfirmed.owner) : row.caution)}</p>` : ''}
 ${row.submitted_at ? `<p class="soft">Submitted ${when(row.submitted_at, true)}.</p>` : ''}
 <details><summary>I entered this correction on the site</summary>${form('correction.record', back, `${hidden('listing_id', row.listing_id)}${hidden('field', row.field)}${input('entered', 'What was entered', { value: row.should_say ?? 'Removed', required: true, max: 2000 })}<div class="pair">${moment('submitted_at', 'When', now)}${input('submitted_by', 'Who entered it', { required: true, max: 120 })}</div>${input('evidence', 'What shows it', { required: true, max: 1000, help: 'Such as the message the site showed.' })}`, 'Record the correction')}</details></li>`
 }

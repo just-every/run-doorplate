@@ -18,6 +18,8 @@ export interface Note {
 
 /** The first button behind the link in a message asks about messages like it, and nothing else. */
 export const linkUsed = 'The customer used the link in the message'
+/** The second button says no to every letter of the company. */
+export const allLetters = `${linkUsed} and wants no letters at all`
 export const erasedEarlier = 'This person was erased earlier.'
 export const jobToolSaid = 'The job tool reported that this customer wants no messages.'
 /** Texts that are no stop for the company's other tools. */
@@ -43,7 +45,7 @@ export function noteOf(row: Optout): Note {
 /** Where they said it, for a person who reads why nothing may be sent. */
 export function whereSaid(row: Optout) {
   const { text, said_to } = noteOf(row)
-  return said_to ?? (text === linkUsed ? 'the link in a review request' : null)
+  return text === linkUsed ? 'the link in a review request, with “Stop the messages”' : said_to === ways.link ? 'the link in a review request, with “Stop all letters”' : said_to
 }
 
 /** One part of the note of row `o`, in SQL. Null in a row that holds the text alone. */

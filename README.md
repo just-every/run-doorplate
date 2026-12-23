@@ -20,7 +20,7 @@ Open the private `RER_OPEN` address on that computer. You are then signed in as 
 The agent on your own computer, such as Claude Code or Codex, can work in Doorplate with a key. You need no Business account and no mail. This works in a private copy and in a deployment.
 
 1. Signed in as the owner, open **Agents**, then **Let your own agent in**. The page is `/agents/keys`.
-2. Name the agent, choose what it may do and for how long, and make the key. **Look only** reads everything, also the names and contacts of customers. **Look and work** also records and prepares, but cannot erase a person.
+2. Name the agent, choose what it may do and for how long, and make the key. **Look only** reads everything, also the names and contacts of customers and who said stop. **Look and work** also records and prepares, and takes over who said stop to your other tools, but cannot erase a person.
 3. The key is shown once. Copy the command shown with it and run it on the computer where the agent runs. A private copy is reachable only from its own computer, so the agent must run there too.
 4. Start a new session of the agent and ask it to look after your listings and reviews.
 

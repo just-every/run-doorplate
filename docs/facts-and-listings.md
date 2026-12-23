@@ -2,7 +2,7 @@ Doorplate compares what is true with what each public page says. It opens no lis
 
 ## Facts
 
-Each fact has its source and the person who confirmed it. A correction replaces the old value, which stays in the history. If you do not show your address, mark it as not published. A listing that shows it is then reported.
+Each fact has its source and the person who confirmed it. Only a signed-in person can confirm a fact, with one click under **Facts**. If your agent says that you confirmed something, the page shows that and still asks you. A correction replaces the old value, which stays in the history. If you do not show your address, mark it as not published. A listing that shows it is then reported.
 
 ## Readings
 

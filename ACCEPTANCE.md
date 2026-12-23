@@ -23,13 +23,14 @@ Judged from the code and tests at commit `a34b6d8ed4ab7a3342bba2c47ea651b5038309
 
 Core · published · **done**
 
-**Requirement.** Keep one current value for each of name, category, address, service area, phone, website, hours, services and links. Each version holds its source, who confirmed it and when. A fact the company does not publish differs from a fact nobody has recorded. Earlier versions remain readable. What set-up was told about the company is on record from the first start, not confirmed, and replaces nothing.
+**Requirement.** Keep one current value for each of name, category, address, service area, phone, website, hours, services and links. Each version holds its source, who confirmed it and when. Only a signed-in person confirms a fact. What an agent was told is kept as that. A fact the company does not publish differs from a fact nobody has recorded. Earlier versions remain readable. What set-up was told about the company is on record from the first start, not confirmed, and replaces nothing.
 
 **Acceptance.**
 
 1. Record a phone number confirmed by the owner, then a corrected one. The current record shows the second with its source, person and time. The first stays in the history.
 2. Mark the address as not published. The record says so, and a listing that shows an address is reported as a difference.
 3. Set up with the name and phone of a company, then start. Both are on record as not confirmed. Correct one, then start again. The correction stays.
+4. Let an agent save a fact and name the owner as the one who confirmed it. The fact is on record as not confirmed, with what the agent was told. The owner confirms it in the app with one click, and it counts as confirmed.
 
 **Evidence.** `tests/doorplate.test.mjs`, `tests/open.mjs`
 **Gap.** None.

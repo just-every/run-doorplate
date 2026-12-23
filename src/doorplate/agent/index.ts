@@ -1,17 +1,20 @@
 import branding from '../../branding.json' with { type: 'json' }
 import { authConfig, businessTrust, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server.ts'
 import { createAgentDoor, isAgentDoorPath, operatorAuthPeople } from '../../modules/agent-door/index.ts'
-import { relayStops, STOP_ROUND } from '../stops/company-stops.ts'
+import { relayStops, STOP_ROUND, STOP_SCOPES } from '../stops/company-stops.ts'
 import { answers } from './answers.ts'
 import { capabilities, specialist } from './surface.ts'
 import { agentRegistry, seed } from './tools.ts'
 
 export { agentSurface } from './surface.ts'
 
-/** Look opens only reads. Work leaves out person.erase, which cannot be undone and which nothing would hold for a yes without a company policy. */
+/**
+ * Look opens only reads, also who said stop, because whoever writes to people has to know it. Work also takes the stops of other tools.
+ * It leaves out person.erase, which cannot be undone and which nothing would hold for a yes without a company policy.
+ */
 const ownKeys = {
-  look: ['workspace', 'rules', 'facts', 'listings', 'requests', 'reviews', 'numbers'].map(area => `${seed}:${area}:read`).concat('events:read'),
-  work: ['rules', 'facts', 'listings', 'requests', 'people', 'reviews', 'numbers'].map(area => `${seed}:${area}:write`),
+  look: ['workspace', 'rules', 'facts', 'listings', 'requests', 'reviews', 'numbers'].map(area => `${seed}:${area}:read`).concat('events:read', STOP_SCOPES.read),
+  work: ['rules', 'facts', 'listings', 'requests', 'people', 'reviews', 'numbers'].map(area => `${seed}:${area}:write`).concat(STOP_SCOPES.take),
 }
 
 const prompts = [
@@ -26,7 +29,7 @@ const instructions = [
   'Doorplate opens no site, sends no message and posts nothing. You or a person do that, then record it with the address, the time and a copy or proof.',
   'Keep unknown things unknown. Give a value only as the page shows it. Never fill a gap with what should be there.',
   `Before you prepare a request, read ${seed}.rules.read. Ask every customer in the same words, once and at most once more. Never offer anything for a review, never write one and never leave out customers who may be unhappy.`,
-  'Name a person in confirmed_by only when that person told you so. You are not that person.',
+  'Name a person in confirmed_by only when that person told you so. You are not that person. A fact counts as confirmed once they confirm it in the app.',
   'An opt-out is final. If may_send is false, do not send. If a request holds stop_link_advice, do not send it to a real customer from this copy.',
   'If a call is refused with insufficient_scope, your key does not open it. With a Look only key, ask the owner for a Look and work key.',
   'A person approves each reply in the app before it is posted. You cannot approve it for them.',

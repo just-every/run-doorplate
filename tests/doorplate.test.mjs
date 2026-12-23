@@ -510,10 +510,10 @@ test('what set-up was told about the company becomes facts that the owner still 
   // One value came from a person first. Another is not a phone number and stays unknown instead of stopping the start.
   done(await tool('fact.save', { website: 'https://ashby.example/home', source: 'Owner', confirmed_by: 'Ines', confirmed_at: day(1), idempotency_key: 'k1' }))
   assert.equal(await start({ content }), 'open')
-  assert.deepEqual((await facts()).map(row => [row.field, row.value, row.confirmed_by]), [['name', 'Ashby Chimney Sweeps', null],
+  assert.deepEqual((await facts()).map(row => [row.field, row.value, row.said_to_be_confirmed?.by ?? row.confirmed_by]), [['name', 'Ashby Chimney Sweeps', null],
     ['website', 'https://ashby.example/home', 'Ines'], ['hours', { mon: ['08:00-17:00'], sun: [] }, null], ['services', ['Sweep one flue'], null]])
   const workspace = done(await tool('workspace.read'))
-  assert.deepEqual([workspace.company, workspace.time_zone, workspace.facts.unconfirmed], ['Ashby Chimney Sweeps', null, ['name', 'hours', 'services']])
+  assert.deepEqual([workspace.company, workspace.time_zone, workspace.facts.unconfirmed], ['Ashby Chimney Sweeps', null, ['name', 'website', 'hours', 'services']])
   // The owner's later word stays when the app starts again, also with changed answers.
   done(await tool('fact.save', { name: 'Ashby Sweeps', source: 'Owner', idempotency_key: 'k2' }))
   await start({ content }), await start({ content: { ...content, name: 'Another name', phone: '01632 960144' } })

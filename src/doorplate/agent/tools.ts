@@ -34,7 +34,7 @@ function summary(name: CommandName, input: Input) {
     ...(name === 'reply.draft' ? say('text', 'Text') : []),
     ...(name === 'person.erase' ? ['Removes this person\'s name, contact, reviews and their part of saved copies. Cannot be undone.'] : []),
     ...(name === 'stops.take' ? [`People who said stop: ${(input.stops as unknown[]).length}. They get no review requests from here on. Cannot be undone.`] : []),
-    ...(name === 'optout.record' ?['This person is never asked again. Cannot be undone.'] : [])] }
+    ...(name === 'optout.record' ? ['This person is never asked again. Cannot be undone.'] : [])] }
 }
 
 export function agentRegistry(readPerson: (id: string) => Promise<Person | null>, relay?: RelayStops): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {

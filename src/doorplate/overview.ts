@@ -37,8 +37,8 @@ export async function overview(ctx: Context) {
   add(reviewsIn('draft').length, { do: `A person has to approve ${plural(reviewsIn('draft').length, 'drafted reply', 'drafted replies')}`, why: 'No reply is posted without a person\'s approval.', tool: '', app: '/app/reviews', count: reviewsIn('draft').length })
   add(reviewsIn('approved').length, { do: `Post ${plural(reviewsIn('approved').length, 'approved reply', 'approved replies')} and record ${reviewsIn('approved').length === 1 ? 'it' : 'them'} live`, why: 'An approved reply is not on the site until someone posts it.', tool: 'doorplate.reply.record_live', app: '/app/reviews', count: reviewsIn('approved').length })
   const toConfirm = unconfirmed.map(field => field.replace('_', ' ')).join(', ')
-  add(unconfirmed.length, { do: `Ask the owner to confirm: ${toConfirm}${noHours.length ? `. Also ask about the hours on ${noHours.join(', ')}` : ''}`, why: 'Nobody who speaks for the company has confirmed this, and corrections and requests are made from it.', tool: 'doorplate.fact.save', app: '/app/facts',
-    you: { do: `Confirm what is right: ${toConfirm}${noHours.length ? `. Also add the hours on ${noHours.join(', ')}` : ''}` } })
+  add(unconfirmed.length, { do: `Ask the owner to confirm: ${toConfirm}${noHours.length ? `. Also ask about the hours on ${noHours.join(', ')}` : ''}`, why: 'Nobody has confirmed this in the app, and corrections and requests are made from it. Only a signed-in person can.', tool: '', app: '/app/facts',
+    you: { do: `Confirm what is right: ${toConfirm}${noHours.length ? `. Also add the hours on ${noHours.join(', ')}` : ''}`, why: 'You have not confirmed this yet, and corrections and requests are made from it.' } })
   const top = compared.differences.find(row => row.state !== 'submitted')
   const open = compared.differences.filter(row => row.state !== 'submitted').length
   add(top, { do: `Correct ${plural(open, 'difference')}, first the ${top?.field === 'listing' ? 'missing listing' : top?.field.replace('_', ' ')} on ${top?.site_name}`, why: top?.why ?? '', tool: 'doorplate.listing.compare {}', app: '/app/listings', count: open })

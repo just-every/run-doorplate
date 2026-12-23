@@ -68,6 +68,12 @@ export interface Difference {
   caution?: string
 }
 
+/** The same caution for whoever works for the owner, and for the owner. */
+export const unconfirmed = {
+  agent: 'Nobody has confirmed this fact in the app. Ask the owner before you change the listing.',
+  owner: 'You have not confirmed this fact. Confirm it under Facts before you change the listing.',
+}
+
 interface Correction { listing_id: string; field: string; entered: string; submitted_at: string; submitted_by: string; evidence: string }
 
 /** What differs in one field, in words that can be entered as they stand. Null when nothing does. */
@@ -128,7 +134,7 @@ export async function compare(ctx: Context, input: Input = {}) {
         continue
       }
       const caution = [
-        fact.confirmed_by ? '' : 'Nobody has confirmed this fact. Ask the owner before you change the listing.',
+        fact.confirmed_by ? '' : unconfirmed.agent,
         field === 'hours' && weekdays.some(key => !(fact.value as Hours | null)?.[key]) && fact.published ? 'Hours are not on record for every day.' : '',
       ].filter(Boolean).join(' ')
       const privacy = !fact.published

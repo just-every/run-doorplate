@@ -2,7 +2,7 @@ import { onlyThisComputer } from '../modules/agent-door/own-key-connection.ts'
 import { type Context, type Input, Invalid, dayOrInstant, daysAfter, daysBetween, id, instant, text } from './model.ts'
 import { companyName, currentFacts } from './facts.ts'
 import { type Listing, linkAdvice, listings, requireListing } from './listings.ts'
-import { type Marks, carryOptout, marks, optedOut } from './people.ts'
+import { type Marks, type Optout, carryOptout, marks, optedOut } from './people.ts'
 import { checkPersonalLine, siteNote } from './rules.ts'
 import { nameForCustomers, siteOf } from './sites.ts'
 import { askRelay } from './stops/index.ts'
@@ -282,6 +282,8 @@ export interface JobLine {
   job_id: string; ref: string; kind: Job['kind']; finished_on: string; state: JobState; skip_reason: string | null
   /** Not asked yet, because the job tool may have asked this customer itself. */
   finished_before_connection?: true
+  /** The person said stop: when, whether to every letter of the company or only to review requests, and where in words. */
+  stopped?: { at: string; letters: 'all' | 'about_reviews'; where: string | null }
   requests: Array<{ request_id: string; step: 1 | 2; site: string; outcome: Request['outcome']; outcome_at: string | null; sent_after_optout: boolean }>
 }
 
@@ -290,21 +292,24 @@ export async function jobLines(ctx: Pick<Context, 'db' | 'now'>): Promise<JobLin
     beforeConnection(ctx),
     ctx.db.prepare('SELECT * FROM doorplate_jobs ORDER BY finished_on DESC, recorded_at DESC LIMIT 5000').all<Job>(),
     ctx.db.prepare('SELECT r.*, l.site FROM doorplate_requests r JOIN doorplate_listings l ON l.id=r.listing_id ORDER BY r.step').all<Request & { site: string }>(),
-    ctx.db.prepare('SELECT mark, reason FROM doorplate_optouts').all<{ mark: string; reason: string }>(),
+    ctx.db.prepare('SELECT mark, reason, evidence, said_at FROM doorplate_optouts').all<Optout & { mark: string }>(),
     ctx.db.prepare('SELECT DISTINCT job_id FROM doorplate_reviews WHERE job_id IS NOT NULL').all<{ job_id: string }>(),
   ])
-  const stopped = new Map(stops.results.map(row => [row.mark, row.reason])), done = new Set(reviewed.results.map(row => row.job_id))
+  const stopped = new Map(stops.results.map(row => [row.mark, row])), done = new Set(reviewed.results.map(row => row.job_id))
   const byJob = new Map<string, Array<Request & { site: string }>>()
   for (const row of requests.results) byJob.set(row.job_id, [...byJob.get(row.job_id) ?? [], row])
   return jobs.results.map(job => {
     const own = byJob.get(job.id) ?? [], [first, second] = own, sent = provenAt(first)
-    const stop = [job.email_mark, job.phone_mark, `job:${job.id}`].map(value => value && stopped.get(value)).find(Boolean)
+    const theirs = [job.email_mark, job.phone_mark, `job:${job.id}`].flatMap(value => value && stopped.get(value) || []), stop = theirs[0]?.reason
+    // Who wants no letters at all is not shown as someone who only wants none about reviews.
+    const said = stop === 'opted_out' ? theirs.find(row => row.reason === 'opted_out' && noteOf(row).said_to !== null) ?? theirs[0]! : null, note = said && noteOf(said)
     const state: JobState = done.has(job.id) ? 'reviewed' : stop === 'erased' ? 'erased' : stop ? 'opted_out' :
       second ? second.outcome === 'prepared' ? 'to_send' : 'finished' :
       first && !sent ? job.skip_reason ? 'skipped' : 'to_send' :
       sent ? job.erased_at ? 'finished' : daysBetween(sent, ctx.now) >= followUpAfter ? daysBetween(sent, ctx.now) > followUpUntil ? 'finished' : 'follow_up_due' : 'waiting' :
       job.skip_reason ? 'skipped' : job.erased_at ? 'erased' : 'not_asked'
     return { job_id: job.id, ref: job.ref, kind: job.kind, finished_on: job.finished_on, state, skip_reason: job.skip_reason, ...(state === 'not_asked' && early.has(job.id) ? { finished_before_connection: true } : {}),
+      ...(note ? { stopped: { at: note.at, letters: note.said_to === null ? 'about_reviews' as const : 'all' as const, where: whereSaid(said!) } } : {}),
       requests: own.map(row => ({ request_id: row.id, step: row.step, site: row.site, outcome: row.outcome, outcome_at: row.outcome_at, sent_after_optout: row.after_optout === 1 })) }
   })
 }
@@ -313,6 +318,8 @@ export async function listRequests(ctx: Context, input: Input) {
   const lines = await jobLines(ctx)
   const totals: Partial<Record<JobState, number>> = {}
   for (const line of lines) totals[line.state] = (totals[line.state] ?? 0) + 1
-  return { totals, jobs: lines.filter(line => input.state === undefined || line.state === input.state).slice(0, Number(input.limit ?? 100)),
-    about: 'not_asked: no request yet. With finished_before_connection, ask the owner first whether the job tool asked this customer itself: if it did, call doorplate.job.skip with reason asked_for_another_job, otherwise doorplate.request.prepare. to_send: prepared without proof that it went out. waiting: sent, too early for a follow-up. follow_up_due: one follow-up may be prepared. finished: nothing more to do for this job.' }
+  return { totals, jobs: lines.filter(line => input.state === undefined || line.state === input.state).slice(0, Number(input.limit ?? 100))
+    // Where they said it can be somebody else's words, so doorplate.request.read alone gives it.
+    .map(({ stopped, ...line }) => ({ ...line, ...(stopped ? { stopped: { at: stopped.at, letters: stopped.letters } } : {}) })),
+    about: 'not_asked: no request yet. With finished_before_connection, ask the owner first whether the job tool asked this customer itself: if it did, call doorplate.job.skip with reason asked_for_another_job, otherwise doorplate.request.prepare. to_send: prepared without proof that it went out. waiting: sent, too early for a follow-up. follow_up_due: one follow-up may be prepared. finished: nothing more to do for this job. stopped: the person said stop, letters:"about_reviews" to review requests alone, letters:"all" to every letter of the company.' }
 }

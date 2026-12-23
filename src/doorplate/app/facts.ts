@@ -1,8 +1,17 @@
 import { type Fact, type Field, type Hours, fields, labels, weekdays } from '../facts.ts'
 import { day, show } from '../compare.ts'
-import { area, check, e, form, input, type View, page, pill, unknown, whenIn } from './shell.ts'
+import { area, check, e, form, hidden, input, type View, page, pill, unknown, whenIn } from './shell.ts'
 
-const proof = (fact: Fact, when: ReturnType<typeof whenIn>) =>fact.confirmed_by ? `Confirmed by ${e(fact.confirmed_by)} on ${when(fact.confirmed_at)}${fact.recorded_by === fact.confirmed_by ? '' : `, according to ${e(fact.recorded_by)}`}. Source: ${e(fact.source)}` : `Source: ${e(fact.source)}, recorded ${when(fact.recorded_at)}`
+const proof = (fact: Fact, when: ReturnType<typeof whenIn>) => fact.confirmed_by ? `Confirmed by ${e(fact.confirmed_by)} on ${when(fact.confirmed_at)}. Source: ${e(fact.source)}`
+  : `Source: ${e(fact.source)}, recorded ${when(fact.recorded_at)}${fact.said_to_be_confirmed ? `. ${e(fact.recorded_by)} says that ${e(fact.said_to_be_confirmed.by)} confirmed it on ${when(fact.said_to_be_confirmed.at)}` : ''}`
+
+/** Confirm a fact exactly as this page shows it, with one click. */
+function confirmation({ field, value, source }: Fact) {
+  const now = value === null ? hidden('not_published', field)
+    : field === 'hours' ? weekdays.flatMap(key => (value as Hours)[key] ? [hidden('hours.' + key, (value as Hours)[key]!.join(', ') || 'closed')] : []).join('')
+    : hidden(field, Array.isArray(value) ? value.join('\n') : String(value))
+  return form('fact.save', '/app/facts', `${now}${hidden('source', source)}${hidden('confirm', 'yes')}`, 'I speak for the company: this is right', 'plain')
+}
 
 export const hoursInputs = (hours?: Hours | null) => `<fieldset><legend>Hours</legend><small>Such as 08:00-17:30, or closed. Two spans: 08:00-12:00, 13:00-17:00. Leave a day empty if nobody knows it.</small><div class="days">${weekdays.map(key =>
   input('hours.' + key, day[key]!, { value: hours?.[key] ? hours[key]!.length ? hours[key]!.join(', ') : 'closed' : '', max: 60 })).join('')}</div></fieldset>`
@@ -11,7 +20,7 @@ export function factsPage(view: View, facts: Partial<Record<Field, Fact>>, histo
   const when = whenIn(view.zone)
   const rows = `<dl class="facts">${fields.map(field => {
     const fact = facts[field], older = history.filter(row => row.field === field).slice(1)
-    return `<dt>${labels[field]}</dt><dd>${!fact ? `${unknown()}<small>Nobody has recorded it.</small>` : `${fact.published ? e(show(field, fact.value!)) : pill('not published', 'quiet')}${fact.confirmed_by ? '' : ' ' + pill('not confirmed', 'warn')}<small>${proof(fact, when)}</small>`}
+    return `<dt>${labels[field]}</dt><dd>${!fact ? `${unknown()}<small>Nobody has recorded it.</small>` : `${fact.published ? e(show(field, fact.value!)) : pill('not published', 'quiet')}${fact.confirmed_by ? '' : ' ' + pill('not confirmed', 'warn')}<small>${proof(fact, when)}</small>${fact.confirmed_by ? '' : confirmation(fact)}`}
 ${older.length ? `<details><summary>${older.length} earlier</summary><ul class="list">${older.map(row => `<li>${row.published ? e(show(field, row.value!)) : 'Not published'}<small>${proof(row, when)}</small></li>`).join('')}</ul></details>` : ''}</dd>`
   }).join('')}</dl>`
   const value = (field: Field) => facts[field]?.published ? show(field, facts[field]!.value!) : ''
