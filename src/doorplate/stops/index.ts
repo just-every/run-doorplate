@@ -59,7 +59,7 @@ const unsaid: Record<RelayProblem['problem'] | 'address', string> = {
   unreachable: 'The company\'s mail relay does not answer just now, so nobody can tell whether this person said stop to another tool. Read the request again in a few minutes.',
   wait: 'The company\'s mail relay is too busy just now, so nobody can tell whether this person said stop to another tool. Read the request again in a few minutes.',
   key: 'The company\'s mail relay does not accept the key of this installation, so nobody can tell whether this person said stop to another tool. Ask the owner to reconnect the mail, then read the request again.',
-  absent: 'The company\'s mail relay gives no answer at the address this installation has for it, so nobody can tell whether this person said stop to another tool. Ask the owner to check the mail settings, then read the request again.',
+  absent: 'The company\'s mail relay gives no answer that Doorplate can read, so nobody can tell whether this person said stop to another tool. Ask the owner to check the mail settings, then read the request again.',
   address: 'The email on this job is not one address, so nobody can tell whether this person said stop to another tool. Correct it with doorplate.job.record, then read the request again.',
 }
 
