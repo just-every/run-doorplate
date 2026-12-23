@@ -25,7 +25,7 @@ export function page(view: View, active: Tab, title: string, lead: string, body:
 <a class="skip" href="#main">Skip to the page</a>
 <header class="top"><div><a class="logo" href="/app"><img src="/brand/mark.svg" width="32" height="32" alt="">${e(view.brand)}</a>
 <nav class="tabs" aria-label="Main">${tabs.map(([name, href]) => `<a href="${href}"${name === active ? ' aria-current="page"' : ''}>${name}${name === 'Reviews' && view.newReviews ? `<span class="badge" aria-label="${view.newReviews} new">${view.newReviews}</span>` : ''}</a>`).join('')}</nav></div></header>
-<main id="main" tabindex="-1">${done ? '<p class="note" role="status">Saved.</p>' : ''}<div class="head"><div><h1>${e(title)}</h1>${lead ? `<p>${lead}</p>` : ''}</div></div>${body}</main><script>{const n=document.querySelector('.tabs'),t=n.querySelector('[aria-current]');if(t)n.scrollLeft=t.offsetLeft-n.offsetLeft-60}${script}</script></body></html>`
+<main id="main" tabindex="-1">${done ? '<p class="note" role="status">Saved.</p>' : ''}<div class="head"><div><h1>${e(title)}</h1>${lead ? `<p>${lead}</p>` : ''}</div></div>${body}</main>${script ? `<script>${script}</script>` : ''}</body></html>`
 }
 
 export function problem(brand: string, message: string, next?: string) {

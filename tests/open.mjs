@@ -111,6 +111,10 @@ try {
     await page.getByText('Do not send.').waitFor()
     assert.ok(!(await page.locator('main').textContent()).includes(customer))
     await open('/app'); await show('overview',width)
+    for (const tab of await page.locator('.tabs a').all()) {
+      const { x, width: size } = await tab.boundingBox()
+      assert.ok(x >= 0 && x + size <= width, `${await tab.textContent()} is cut off in the menu at ${width}`)
+    }
     console.log('Facts, listing, correction, request, review, answer, numbers, opt-out and erasure passed at',width)
   }
   // The owner lets an agent in from the overview, without a Business or mail, and stops it.
