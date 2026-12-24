@@ -1,5 +1,20 @@
 # Doorplate changelog
 
+## 0.1.6 — 2026-12-24
+
+Doorplate's listing now shows a real picture of the **Overview**, so you can see, before you install it, what it tells you to work on first.
+
+What changes for you:
+
+- The picture shows an invented plumbing company: its next steps in order, which listings to correct, how many jobs were asked and the newest reviews.
+- Doorplate itself works as in 0.1.5. No page, setting, permission or tool changes.
+
+Updating: no database migration, and nobody has to sign in again. From 0.1.5 there is nothing to prepare. From 0.1.4 or earlier, read **Updating** under 0.1.5 below and under each version after yours.
+
+Undoing to 0.1.5: restore the previous build. Nothing else changes back: data, keys, waiting requests and stops stay. To go back further, read **Undo an update** in `OPERATIONS.md`.
+
+Known money faults: none is known. Doorplate moves no money, and its changelog and docs name none.
+
 ## 0.1.5 — 2026-12-23
 
 A customer who tells any of your Run Edit Run tools to stop now gets no review request from Doorplate, and your other tools hear of a customer who tells Doorplate.

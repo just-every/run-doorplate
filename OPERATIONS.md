@@ -114,6 +114,8 @@ In a paired installation the owner can turn off imports of review files by agent
 
 Keep the previous Worker build and its assets. Pause agents, take an archive, then restore the previous build. Never rewind the database or remove a migration.
 
+Going back from 0.1.6 to 0.1.5 changes nothing but the version number. 0.1.6 only added a picture to the listing. To go back to 0.1.4 or earlier, read on.
+
 Going back from 0.1.5 to 0.1.4 undoes no migration. 0.1.4 opens, exports and restores the same data, all keys go on, and nobody who used either stop button, or whose stop was recorded or taken over, is asked. 0.1.4 has no `doorplate.stops.read` and `doorplate.stops.take` and does not ask or tell the mail relay. Do a last round of stops before you go back. Until you update again, ask the other tools and the relay who said stop before you send a request, and record each stop by hand under **Requests**. A fact that only an agent called confirmed shows as confirmed again. If you have to restore on 0.1.4, restore the newest archive alone.
 
 Before going back from 0.1.4 to 0.1.3, take the archive on 0.1.4. 0.1.3 refuses to export or restore data that has migrations 0027 to 0029 (`migration_ledger:unknown`), so there is no new archive until you update again. 0.1.3 has no page for the owner's own keys and refuses every key with 401. An agent connected through a Business goes on. A request that an own key left waiting can still be approved there and then runs, so reject what you no longer want. After updating again, keys that were not stopped and have not ended work again.

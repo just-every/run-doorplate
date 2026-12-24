@@ -35,6 +35,10 @@
     }
   ],
   "files": {
+    ".github/assets/release/doorplate-overview-1440.webp": {
+      "sha256": "d61757f7f7f2b0f0efed78b168663b81317af98fa1b9924aca178347ed551089",
+      "executable": false
+    },
     ".github/workflows/journeys.yml": {
       "sha256": "acb3697bdb2336cebd2dbaf744eeb6f3a94894bb1ffc6cb7a4fc469760001a76",
       "executable": false
@@ -80,7 +84,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "054854cdf2085a28925c547be412b2df0d32d04ba19c730758052a1934cbdca3",
+      "sha256": "9dc2bfc03b1a302c9bda45b30709a9ab21e89f772890312537e9104a4a0b8b87",
       "executable": false
     },
     "CONTRACT.md": {
@@ -276,11 +280,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "778df5e30eb21d85f98a1d2c663f8db2f2665d832a256f96cf7d5d70513e406a",
+      "sha256": "bef4f5ec0901a68c73834a913cd6dbf256e20264f7502b19c5eb340faed2bac1",
       "executable": false
     },
     "package.json": {
-      "sha256": "bc9c9f4fd821448f91c72cda4309ed28ef4baae9f0ceb203929e9a8c25cf8aa2",
+      "sha256": "c7f7468b986fc406591dd3ba96420c3dd5f19707731d88d33b824606097bb639",
       "executable": false
     },
     "packaging.json": {
@@ -340,7 +344,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e4330928aac0d82d991275f9d3644d6dfbadcd4ad3fd0f8fe2f04c6ef9378306",
+      "sha256": "9533027ce581e1afd44799a853953bd04c7233b24c564ecee18a9842c4cc9bde",
       "executable": false
     },
     "rer-project.json": {
@@ -524,7 +528,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "8fdd76c975011da42ca93c6cab63cd7d169c73cd1748b99c6d2bd0375ce84437",
+      "sha256": "c6eac46e6045cfe2962fb92ddd8bcb628165a2b5108768bdaa02bc21e70b5063",
       "executable": false
     },
     "src/auth.server.ts": {
